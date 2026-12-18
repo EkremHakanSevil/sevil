@@ -4,7 +4,7 @@ using Sevil.Core;
 
 namespace Sevil.App;
 
-public partial class SettingsWindow : Window
+public partial class SettingsWindow : Wpf.Ui.Controls.FluentWindow
 {
     readonly SevilSettings _original;
     public SevilSettings Result { get; private set; }
@@ -17,6 +17,10 @@ public partial class SettingsWindow : Window
         Execute.Value = settings.ExecuteThreshold;
         Ask.Value = settings.AskThreshold;
         Volume.Value = settings.SoundVolume;
+        SoundsOn.IsChecked = settings.SoundsEnabled;
+        LocationBox.Text = settings.Location;
+        foreach (System.Windows.Controls.ComboBoxItem item in ThemeBox.Items)
+            if ((string)item.Tag == settings.Theme) ThemeBox.SelectedItem = item;
         Autostart.IsChecked = settings.StartWithWindows;
         Aliases.Text = string.Join(Environment.NewLine, settings.Aliases.Select(a => $"{a.Key} = {a.Value}"));
     }
@@ -50,6 +54,9 @@ public partial class SettingsWindow : Window
             ExecuteThreshold = (float)Execute.Value,
             AskThreshold = ask,
             SoundVolume = Volume.Value,
+            SoundsEnabled = SoundsOn.IsChecked == true,
+            Location = LocationBox.Text.Trim(),
+            Theme = (string)((System.Windows.Controls.ComboBoxItem)ThemeBox.SelectedItem).Tag,
             StartWithWindows = Autostart.IsChecked == true,
             Aliases = aliases,
         };

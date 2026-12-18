@@ -22,6 +22,17 @@ public class SlotTests
     public void Best_NoCandidateAboveThreshold_ReturnsNull() => Assert.Null(FuzzyMatcher.Best("asdfgh", Apps));
 
     [Theory]
+    [InlineData("spotifydan gods plan başlat", "gods plan")]
+    [InlineData("spotifyda tarkan kuzu kuzu oynat", "tarkan kuzu kuzu")]
+    [InlineData("spotifydan duman bu akşam aç", "duman bu akşam")]
+    [InlineData("tarkan şımarık çalsana", "tarkan şımarık")]
+    public void Remainder_MusicPlay_RealKeywords(string text, string expected)
+    {
+        var def = IntentData.LoadDirectory(Path.Combine(TestModel.RepoRoot, "data", "intents")).Single(d => d.Id == "music.play");
+        Assert.Equal(expected, SlotExtractor.Remainder(text, def));
+    }
+
+    [Theory]
     [InlineData("whatsappı aç", "app.open", "whatsapp")]
     [InlineData("Steam'i açsana ya", "app.open", "steam")]
     [InlineData("lütfen discordu kaldırır mısın", "app.uninstall", "discord")]
