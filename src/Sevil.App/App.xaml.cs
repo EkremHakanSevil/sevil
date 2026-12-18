@@ -75,8 +75,15 @@ public partial class App : Application
         Process.Start(new ProcessStartInfo(_host.Store.UnknownPath) { UseShellExecute = true });
     }
 
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+    {
+        if (_window is not null) _window.AllowClose = true;   // Windows kapanırken pencere engel olmasın
+        base.OnSessionEnding(e);
+    }
+
     void ExitApp()
     {
+        if (_window is not null) _window.AllowClose = true;
         _hotkey?.Dispose();
         _tray?.Dispose();
         Shutdown();

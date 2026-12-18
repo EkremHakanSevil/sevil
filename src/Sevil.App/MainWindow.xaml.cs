@@ -50,6 +50,23 @@ public partial class MainWindow : Window
         Card.MouseLeftButtonUp += (_, _) => { if (_mode == Mode.Result && _pendingChoice is null) HideBox(); };
     }
 
+    /// <summary>Uygulamadan çıkılırken true: ancak o zaman pencere gerçekten kapanır.</summary>
+    public bool AllowClose { get; set; }
+
+    /// <summary>Baloncuk program boyunca yaşar. Alt+F4 ya da Windows'un kapatma isteği onu sadece gizler;
+    /// kapanmış bir pencere tekrar gösterilemediği için (InvalidOperationException) kısayol ve tepsi bozulurdu.</summary>
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+    {
+        if (!AllowClose)
+        {
+            e.Cancel = true;
+            _pendingChoice?.TrySetResult(null);
+            _busy = false;
+            HideBox();
+        }
+        base.OnClosing(e);
+    }
+
     public bool IsWaiting => _pendingChoice is not null;
     public string ResponseText => ResultDetail.Visibility == Visibility.Visible ? $"{ResultTitle.Text} {ResultDetail.Text}" : ResultTitle.Text;
     /// <summary>Test kipi: sorular otomatik "vazgeç" ile cevaplanır; soru anında bu eylem çağrılır (ekran görüntüsü için).</summary>
