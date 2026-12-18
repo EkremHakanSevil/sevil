@@ -1,0 +1,40 @@
+<Window x:Class="Sevil.App.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="S.E.V.I.L Ayarları" Width="460" SizeToContent="Height" WindowStartupLocation="CenterScreen"
+        ResizeMode="NoResize" Background="#0B1A20" Foreground="#E6FBFF" FontFamily="Segoe UI" FontSize="13">
+    <StackPanel Margin="20">
+        <TextBlock Text="Kısayol tuşu" FontWeight="SemiBold"/>
+        <TextBlock Text="Kutuya tıkla ve istediğin tuşa (ya da Ctrl/Alt/Shift ile birlikte) bas." Foreground="#8FC9D3" FontSize="12" Margin="0,2,0,6"/>
+        <TextBox x:Name="Hotkey" IsReadOnly="True" PreviewKeyDown="Hotkey_PreviewKeyDown" Padding="6,4" Background="#12262E" Foreground="#E6FBFF" BorderBrush="#5536E2F5"/>
+
+        <TextBlock Text="Doğrudan yapma eşiği" FontWeight="SemiBold" Margin="0,16,0,0"/>
+        <TextBlock Text="S.E.V.I.L bu kadar eminse sormadan yapar." Foreground="#8FC9D3" FontSize="12"/>
+        <DockPanel Margin="0,4,0,0">
+            <TextBlock DockPanel.Dock="Right" Width="40" TextAlignment="Right" Text="{Binding Value, ElementName=Execute, StringFormat={}{0:0.00}}"/>
+            <Slider x:Name="Execute" Minimum="0.4" Maximum="0.98" TickFrequency="0.01" IsSnapToTickEnabled="True"/>
+        </DockPanel>
+
+        <TextBlock Text="Sorma eşiği" FontWeight="SemiBold" Margin="0,12,0,0"/>
+        <TextBlock Text="Bunun altında &quot;bilmiyorum&quot; der; arada seçenek sunar." Foreground="#8FC9D3" FontSize="12"/>
+        <DockPanel Margin="0,4,0,0">
+            <TextBlock DockPanel.Dock="Right" Width="40" TextAlignment="Right" Text="{Binding Value, ElementName=Ask, StringFormat={}{0:0.00}}"/>
+            <Slider x:Name="Ask" Minimum="0.1" Maximum="0.9" TickFrequency="0.01" IsSnapToTickEnabled="True"/>
+        </DockPanel>
+
+        <TextBlock Text="Efekt sesi" FontWeight="SemiBold" Margin="0,12,0,0"/>
+        <Slider x:Name="Volume" Minimum="0" Maximum="1" Margin="0,4,0,0"/>
+
+        <TextBlock Text="Takma adlar" FontWeight="SemiBold" Margin="0,12,0,0"/>
+        <TextBlock Text="Her satıra bir tane: dc = discord" Foreground="#8FC9D3" FontSize="12"/>
+        <TextBox x:Name="Aliases" AcceptsReturn="True" Height="70" VerticalScrollBarVisibility="Auto" Margin="0,4,0,0" Padding="6,4"
+                 Background="#12262E" Foreground="#E6FBFF" BorderBrush="#5536E2F5"/>
+
+        <CheckBox x:Name="Autostart" Content="Windows açılınca başlat" Foreground="#E6FBFF" Margin="0,14,0,0"/>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+            <Button Content="Kaydet" Style="{StaticResource HudButton}" Click="Save_Click" IsDefault="True"/>
+            <Button Content="Vazgeç" Style="{StaticResource HudButton}" IsCancel="True" Margin="0"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

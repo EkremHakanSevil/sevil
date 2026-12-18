@@ -1,4 +1,4 @@
-# Jarvis'in anlam modelini (intfloat/multilingual-e5-small, MIT) models/ klasorune indirir.
+# S.E.V.I.L'in anlam modelini (intfloat/multilingual-e5-small, MIT) models/ klasorune indirir.
 $ErrorActionPreference = 'Stop'
 $dir = Join-Path $PSScriptRoot '..\models'
 New-Item -ItemType Directory -Force $dir | Out-Null

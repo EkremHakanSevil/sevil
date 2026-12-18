@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyName>Sevil</AssemblyName>
+    <RootNamespace>Sevil.App</RootNamespace>
+    <ApplicationIcon Condition="Exists('..\..\assets\icon.ico')">..\..\assets\icon.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+    <Using Include="System.IO" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Sevil.Core\Sevil.Core.csproj" />
+    <ProjectReference Include="..\Sevil.Actions\Sevil.Actions.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\data\intents\*.json" Link="data\intents\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\assets\sounds\*.wav" Link="assets\sounds\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\assets\icon.ico" Link="assets\icon.ico" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\assets\icon.ico')" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,19 @@
+using Sevil.Actions.Apps;
+using Sevil.Actions.Media;
+using Sevil.Actions.Os;
+using Sevil.Actions.Web;
+
+namespace Sevil.Actions;
+
+public static class ActionCatalog
+{
+    /// <summary>S.E.V.I.L'in bildiği bütün işler.</summary>
+    public static IEnumerable<ISevilAction> Create(Func<Task<AppCatalog>> apps, TimerService timers) =>
+    [
+        new OpenAppAction(apps), new CloseAppAction(), new UninstallAppAction(apps),
+        new PlayMusicAction(apps), ..MediaKeyAction.All(), ..VolumeAction.All(),
+        ..SearchAction.All(), new OpenSiteAction(),
+        new OpenFolderAction(), new ScreenshotAction(), new LockAction(), ..PowerAction.All(),
+        new TimeAction(), new TimerAction(timers),
+    ];
+}

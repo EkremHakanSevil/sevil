@@ -5,3 +5,4 @@ models/
 .vs/
 TestResults/
 tests/accuracy-report.txt
+TestResults/
