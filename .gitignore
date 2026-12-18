@@ -4,3 +4,4 @@ models/
 *.user
 .vs/
 TestResults/
+tests/accuracy-report.txt
