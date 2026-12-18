@@ -42,6 +42,16 @@ public partial class App : Application
         var animIndex = Array.IndexOf(e.Args, "--demo-anim");
         if (animIndex >= 0) { await RunAnim(e.Args[animIndex + 1], e.Args.ElementAtOrDefault(animIndex + 2) ?? "dark"); return; }
 
+        var btIndex = Array.IndexOf(e.Args, "--bt-list");   // geliştirici: Bluetooth ses aygıtlarını listeler (bağlamaz)
+        if (btIndex >= 0)
+        {
+            var list = await Task.Run(Sevil.Actions.Platform.BluetoothAudio.List);
+            File.WriteAllLines(e.Args[btIndex + 1], list.Select(d => $"{d.Name} | bagli={d.Connected} | {d.EndpointName}").DefaultIfEmpty("(yok)"));
+            ExitApp();
+            return;
+        }
+        var routeIndex = Array.IndexOf(e.Args, "--route");
+        if (routeIndex >= 0) { await RunRoute(e.Args[routeIndex + 1], e.Args[routeIndex + 2]); return; }
         var sayIndex = Array.IndexOf(e.Args, "--say");
         if (sayIndex >= 0) { await RunSay(e.Args[sayIndex + 1], e.Args.ElementAtOrDefault(sayIndex + 2) ?? "say.png"); return; }
 
@@ -162,6 +172,21 @@ public partial class App : Application
     }
 
     /// <summary>--say "metin" dosya.png: cümleyi gerçekten işler, sonucu (ve varsa soruyu) PNG kaydeder, kapanır. Sorular hep "vazgeç".</summary>
+    /// <summary>Geliştirici kipi: her satırdaki cümleyi dil modeline yorumlatır, sonucu ve süreyi dosyaya yazar.</summary>
+    async Task RunRoute(string inputFile, string outFile)
+    {
+        await _host!.Llm.EnsureLoadedAsync();
+        var lines = new List<string> { $"dil modeli: {(_host.Llm.OnGpu ? "ekran karti" : "islemci")} {_host.Llm.LastError}" };
+        foreach (var text in File.ReadAllLines(inputFile).Where(l => l.Trim().Length > 0))
+        {
+            var sw = Stopwatch.StartNew();
+            var r = await _host.LlmRouter.RouteAsync(text);
+            lines.Add($"{sw.ElapsedMilliseconds,5} ms  {text,-50} -> {r?.Intent} \"{r?.Arg}\"");
+        }
+        File.WriteAllLines(outFile, lines);
+        ExitApp();
+    }
+
     async Task RunSay(string text, string file)
     {
         var w = _window!;
@@ -173,7 +198,8 @@ public partial class App : Application
         sw.Restart();
         await w.SubmitAsync(text);
         var took = sw.Elapsed.TotalMilliseconds;
-        File.WriteAllText(Path.ChangeExtension(file, ".txt"), $"hazirlik {init:0.0} sn, istek {took:0} ms{Environment.NewLine}{w.ResponseText}");
+        File.WriteAllText(Path.ChangeExtension(file, ".txt"), $"hazirlik {init:0.0} sn, istek {took:0} ms, dil modeli: {(_host.Llm.OnGpu ? "ekran karti" : "islemci")}{Environment.NewLine}{w.ResponseText}" +
+            (Sevil.Actions.Web.AnswerAction.LastSources is { Length: > 0 } src ? $"{Environment.NewLine}--- kaynaklar ---{Environment.NewLine}{src}" : ""));
         await Task.Delay(300);
         Save(w, file);
         ExitApp();

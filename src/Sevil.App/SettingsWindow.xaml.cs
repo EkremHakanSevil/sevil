@@ -18,6 +18,7 @@ public partial class SettingsWindow : Wpf.Ui.Controls.FluentWindow
         Ask.Value = settings.AskThreshold;
         Volume.Value = settings.SoundVolume;
         SoundsOn.IsChecked = settings.SoundsEnabled;
+        LlmOn.IsChecked = settings.LlmEnabled;
         LocationBox.Text = settings.Location;
         foreach (System.Windows.Controls.ComboBoxItem item in ThemeBox.Items)
             if ((string)item.Tag == settings.Theme) ThemeBox.SelectedItem = item;
@@ -55,6 +56,7 @@ public partial class SettingsWindow : Wpf.Ui.Controls.FluentWindow
             AskThreshold = ask,
             SoundVolume = Volume.Value,
             SoundsEnabled = SoundsOn.IsChecked == true,
+            LlmEnabled = LlmOn.IsChecked == true,
             Location = LocationBox.Text.Trim(),
             Theme = (string)((System.Windows.Controls.ComboBoxItem)ThemeBox.SelectedItem).Tag,
             StartWithWindows = Autostart.IsChecked == true,

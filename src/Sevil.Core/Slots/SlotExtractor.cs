@@ -14,11 +14,11 @@ public static class SlotExtractor
     }.Select(TextNormalizer.Key).ToHashSet();
 
     /// <summary>Kalan metnin bir ad olduğu komutlar: son kelimedeki hâl eki atılır ("discordu" → "discord").</summary>
-    static readonly HashSet<string> NameIntents = ["app.open", "app.close", "app.uninstall", "site.open", "folder.open", "weather"];
+    static readonly HashSet<string> NameIntents = ["app.open", "app.close", "app.uninstall", "site.open", "folder.open", "weather", "bluetooth.connect", "bluetooth.disconnect"];
 
     /// <summary>Kalan metnin serbest arama olduğu komutlar: komut/dolgu kelimeleri sadece baştan ve sondan atılır,
     /// ortadakiler şarkı/arama adının parçasıdır ("duman bu akşam" → "bu" kalır).</summary>
-    static readonly HashSet<string> SearchIntents = ["music.play", "web.search", "youtube.search"];
+    static readonly HashSet<string> SearchIntents = ["music.play", "web.search", "youtube.search", "news"];
 
     // Uzundan kısaya: önce "dan", sonra "a" denenir.
     static readonly string[] Suffixes =

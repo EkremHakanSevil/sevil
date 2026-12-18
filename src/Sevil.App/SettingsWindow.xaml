@@ -65,6 +65,15 @@
                 </ui:CardControl>
 
                 <TextBlock Text="Anlama" FontWeight="SemiBold" Margin="2,14,0,6"/>
+                <ui:CardControl Icon="{ui:SymbolIcon BrainCircuit24}" Margin="0,0,0,4">
+                    <ui:CardControl.Header>
+                        <StackPanel>
+                            <TextBlock Text="Bilgi modeli"/>
+                            <TextBlock x:Name="LlmInfo" Text="Genel sorular, haber özeti, anlaşılmayan istekler. Bilgisayarda çalışır." FontSize="12" Opacity="0.7" TextWrapping="Wrap" MaxWidth="300"/>
+                        </StackPanel>
+                    </ui:CardControl.Header>
+                    <ui:ToggleSwitch x:Name="LlmOn"/>
+                </ui:CardControl>
                 <ui:CardControl Icon="{ui:SymbolIcon Flash24}" Margin="0,0,0,4">
                     <ui:CardControl.Header>
                         <StackPanel>

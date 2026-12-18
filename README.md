@@ -25,15 +25,25 @@ Atadığın tuşa (varsayılan **Ctrl+Alt+J**) basınca ekranın sağ üstünde 
 | `sesi yüzde 30 yap` | Sistem sesini %30'a ayarlar |
 | `yarın hava nasıl` | Konumuna göre tahmini söyler: "Yarın Ankara: -4° ile 3° arası, kapalı." |
 | `googleda menemen tarifi ara` | Google'da arar |
+| `fifayı aç` | Steam/Epic kütüphanesindeki oyunu bulup başlatır (EA SPORTS FC) |
+| `airpodsumu bağla` | Eşleşmiş Bluetooth kulaklığı bilgisayara bağlar |
+| `elon musk hakkında haberleri araştır` | Google Haberler'den son başlıkları kaynaklarıyla gösterir |
+| `osmanlı devleti ne zaman kuruldu` | Vikipedi'ye ve web'e bakıp kısa cevap verir, kaynakları gösterir |
+| `trabzonspor teknik direktörü kim` | Güncel bilgiyi web'den bulur: "Thomas Reis" (Vikipedi'deki eski liste yerine) |
+| `futurela drakenin bir feati vardı onu` | Tarifi anlar, müzik kataloğunda gerçek şarkıyı bulur (Future - Life Is Good) ve çalar; uyan diğer şarkıları da söyler |
 | `indirilenleri aç` | İndirilenler klasörünü açar |
 | `10 dakika sonra haber ver` | Zamanlayıcı kurar |
 | `notepadi aç sonra saat kaç` | İkisini sırayla yapar |
 
-Yazım hatalarını, Türkçe karaktersiz yazmayı (`kaldir`, `sarki`) ve farklı söyleyişleri (`spotify'ı açar mısın`, `şu spotify'ı başlat`) anlar. Anlama tamamen bilgisayarda olur; yazdıkların hiçbir yapay zeka sunucusuna gitmez. İnternete sadece hava durumu (Open-Meteo) ve web araması için çıkılır.
+Yazım hatalarını, Türkçe karaktersiz yazmayı (`kaldir`, `sarki`) ve farklı söyleyişleri (`spotify'ı açar mısın`, `şu spotify'ı başlat`) anlar. Anlama tamamen bilgisayarda olur; yazdıkların hiçbir yapay zeka sunucusuna gitmez. İnternete sadece hava durumu (Open-Meteo), haberler (Google Haberler RSS), bilgi soruları (Vikipedi ve Bing/DuckDuckGo araması), şarkı tarifleri (Apple iTunes Search) ve web araması için çıkılır.
 
 <p align="center">
   <img src="docs/ekran/4_hava_acik.png" width="400" alt="Hava durumu kartı">
   <img src="docs/ekran/5_onay_koyu.png" width="400" alt="Onay sorusu">
+</p>
+<p align="center">
+  <img src="docs/ekran/8_haber_acik.png" width="400" alt="Haber kartı">
+  <img src="docs/ekran/9_bilgi_acik.png" width="400" alt="Bilgi cevabı">
 </p>
 
 ## Nasıl anlıyor?
@@ -45,30 +55,38 @@ flowchart LR
     A["vatsapı ac"] --> B["Metin temizleme<br/>küçük harf, noktalama"]
     B --> C["Anlam vektörü<br/>multilingual-e5-small, 384 boyut"]
     B --> D["Harf parçaları<br/>2-4 harf, 2048 boyut"]
-    C --> E["Softmax sınıflandırıcı<br/>24 sınıf"]
+    C --> E["Softmax sınıflandırıcı<br/>27 sınıf"]
     D --> E
     E -->|"app.open · %9x"| F["Ayrıntı çıkarma<br/>'whatsapp'"]
     F --> G["Kurulu programlarla<br/>bulanık eşleştirme"]
     G --> H["WhatsApp açılır"]
+    E -->|"emin değil / komut değil"| L["Yerel dil modeli<br/>Qwen3-4B, ekran kartında"]
+    L -->|"komut listesinden biri"| F
+    L -->|"soru"| W["Vikipedi'ye bak<br/>kısa cevap yaz"]
 ```
 
 - **Anlam modeli:** [intfloat/multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small) (MIT, 118 MB int8 ONNX). Türkçe biliyor ve cümlenin anlamını sayılara çeviriyor; böylece "mesajlaşma uygulamasını başlat" ile "whatsappı aç" yakın düşüyor. İşlemcide çalışıyor, cümle başına ~7 ms sürüyor.
 - **Harf parçaları:** Yazım hatalarında kelimenin parçalarının çoğu aynı kaldığı için `spotfy` ile `spotify` yakın düşüyor.
-- **Karar katmanı:** İki özellik birleştirilip ölçekleniyor ve uygulama içinde birkaç saniyede eğitilen softmax regresyondan geçiyor. 23 komut ve bir "komut değil" sınıfı için ~1100 örnek cümle, her biri için yazım hatalı varyantlar otomatik üretiliyor.
+- **Karar katmanı:** İki özellik birleştirilip ölçekleniyor ve uygulama içinde birkaç saniyede eğitilen softmax regresyondan geçiyor. 26 komut ve bir "komut değil" sınıfı için ~1280 örnek cümle, her biri için yazım hatalı varyantlar otomatik üretiliyor.
+- **Dil modeli (ikinci kademe):** Sınıflandırıcı emin değilse ya da istek hiçbir komuta benzemiyorsa, cümle bilgisayarda çalışan küçük bir dil modeline gider: [Qwen3-4B-Instruct-2507](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507) (Apache 2.0, [unsloth](https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF) Q4_K_M, 2,5 GB), [LLamaSharp](https://github.com/SciSharp/LLamaSharp) ile Vulkan üstünden ekran kartında. Model çıktısı bir dilbilgisiyle (GBNF) sabit komut listesine bağlı; yani komut uyduramaz, sadece listeden seçer ve ayrıntıyı ("drake future") çıkarır. Tehlikeli komutlar yine onay ister. Yönlendirme ~1,2 sn, Vikipedi'li cevap ~3-6 sn. 10 dakika kullanılmazsa model bellekten atılır (oyunlar için ekran kartı belleği boşalır). Model yoksa ya da ayarlardan kapatılırsa S.E.V.I.L eskisi gibi çalışır.
+- **Bilgi soruları (arka planda araştırma):** Vikipedi ve web araması aynı anda yapılır (Bing'in anahtarsız sonuç sayfası, olmazsa DuckDuckGo). İlk iki sonucun sayfası indirilip soruyla en ilgili paragrafları seçilir; model cevabı bu kaynaklardan çıkarır, kaynaklar çelişirse güncel olanı seçer ve kullandığı siteleri gösterir. Tarayıcı açılmaz. Kaynak bulunamazsa model kendi bilgisiyle kısa cevap verir; 4B'lik bir model zaman zaman yanlış ayrıntı uydurabilir. Araştırmalı cevap ~6-10 sn sürer.
+- **Oyunlar:** Steam (`libraryfolders.vdf` + `appmanifest`) ve Epic kütüphaneleri taranır; `fifa` → EA SPORTS FC, `lol`, `cs2`, `gta` gibi takma adlar tanımlı.
+- **Bluetooth:** Eşleşmiş ses aygıtına Windows ses sürücüsünün "yeniden bağlan" isteği gönderilir (Core Audio aygıt topolojisi → Bluetooth sürücüsünün `IKsControl` arayüzü). Ayarlar penceresine girmeden kulaklık telefondan bilgisayara alınır.
 - **Ayrıntılar:** Program adları Başlat menüsü ve kayıt defteri taranarak bulunuyor. `vs code` → Visual Studio Code, `notepad` → Not Defteri gibi eş adlar tanımlı.
 
 ### Doğruluk
 
-Eğitimde hiç görülmemiş, ayrı yazılmış 218 test cümlesinde (çoğu yazım hatalı ya da günlük dille):
+Eğitimde hiç görülmemiş, ayrı yazılmış 268 test cümlesinde (çoğu yazım hatalı ya da günlük dille; haber ve genel sorular dahil):
 
 | | |
 |---|---|
-| Komut doğruluğu | **%97,2** (212/218) |
-| Varsayılan eşikte (0,60) sorulmadan yapılan | %94,0; bunların doğruluğu %99,5 |
+| Sınıflandırıcı doğruluğu | **%95,5** (256/268) |
+| Varsayılan eşikte (0,60) sorulmadan yapılan | %96,6; bunların doğruluğu %97,3 |
+| Sınıflandırıcının dil modeline bıraktığı 11 hatalı cümle | 10'unu dil modeli doğru işe çeviriyor |
 | İstek süresi | ~50-300 ms (program kapatma beklemesi hariç) |
 | Açılışta hazırlanma | ilk sefer ~15 sn, sonra ~3 sn |
 
-Test: `tests/Sevil.Tests/AccuracyTests.cs`, veri: `data/test/heldout.json`.
+Test: `tests/Sevil.Tests/AccuracyTests.cs`, veri: `data/test/heldout.json`. Dil modeli yönlendirmesi: `Sevil.exe --route girdi.txt sonuc.txt`.
 
 ## Kullandıkça öğrenir
 
@@ -92,10 +110,11 @@ Gerekenler: Windows 10/11, [.NET 10 SDK](https://dotnet.microsoft.com/download).
 git clone https://github.com/EkremHakanSevil/sevil.git
 cd sevil
 .\scripts\download-model.ps1          # anlam modelini models/ klasörüne indirir (~123 MB)
+.\scripts\download-llm.ps1            # isteğe bağlı: dil modeli (~2,5 GB; ekran kartı varsa onu kullanır)
 dotnet run --project src/Sevil.App -c Release
 ```
 
-Sağ alttaki tepsi simgesinden ayarlara ve öğrenme listesine ulaşılır. Ayarlar: tema (Windows'a uy / açık / koyu), kısayol tuşu, Windows ile başlat, efekt sesleri ve düzeyi, hava durumu konumu, anlama eşikleri, takma adlar.
+Sağ alttaki tepsi simgesinden ayarlara ve öğrenme listesine ulaşılır. Ayarlar: tema (Windows'a uy / açık / koyu), bilgi modeli açık/kapalı, kısayol tuşu, Windows ile başlat, efekt sesleri ve düzeyi, hava durumu konumu, anlama eşikleri, takma adlar.
 
 Kullanıcı verileri `%APPDATA%\Sevil` klasöründe durur.
 
@@ -103,9 +122,9 @@ Kullanıcı verileri `%APPDATA%\Sevil` klasöründe durur.
 
 ## Komutlar
 
-`app.open` program aç · `app.close` kapat · `app.uninstall` kaldır · `music.play` Spotify'da çal · `media.pause / next / previous` · `volume.up / down / mute / set` · `web.search` · `youtube.search` · `site.open` · `folder.open` · `screenshot` · `pc.lock` · `power.shutdown / restart / sleep` · `time.now` · `timer.set` · `weather` hava durumu
+`app.open` program aç · `app.close` kapat · `app.uninstall` kaldır · `music.play` Spotify'da çal · `media.pause / next / previous` · `volume.up / down / mute / set` · `web.search` · `youtube.search` · `site.open` · `folder.open` · `screenshot` · `pc.lock` · `power.shutdown / restart / sleep` · `time.now` · `timer.set` · `weather` hava durumu · `news` haber araştır · `answer` soru cevapla (dil modeli) · `bluetooth.connect / disconnect` kulaklık bağla/ayır
 
-Spotify masaüstü uygulamasında şarkı aranır ve ilk sonuç otomatik çalınır (Windows UI Automation ile; API anahtarı gerekmez). Spotify kurulu değilse web'de arama açılır.
+Spotify masaüstü uygulamasında şarkı aranır ve ilk sonuç otomatik çalınır (Windows UI Automation ile; API anahtarı gerekmez). Spotify öne gelmez: simge durumundaysa öyle kalır, tepsiye gizlenmişse odak almadan kullanılıp tepsiye geri döner, hiç açık değilse simge durumunda başlatılır. Şarkı adı yerine tarif yazılırsa ("X ile Y'nin bir feati vardı") dil modeli sanatçıları çıkarır, Apple'ın açık müzik kataloğunda tarife uyan gerçek şarkılar bulunur; model şarkı uyduramaz. Spotify kurulu değilse web'de arama açılır.
 
 Hava durumu için konum sırasıyla şuradan alınır: ayarlarda yazdığın yer → Windows konum hizmeti (açıksa, ilçe düzeyinde) → internet adresinden şehir. Tahmin Open-Meteo'dan, yer adı OpenStreetMap'ten gelir; anahtar gerekmez.
 
@@ -113,11 +132,11 @@ Hava durumu için konum sırasıyla şuradan alınır: ayarlarda yazdığın yer
 
 ```
 src/Sevil.Core      metin, özellikler, sınıflandırıcı, ayrıntı çıkarma, öğrenme (arayüzden bağımsız)
-src/Sevil.Actions   Windows işleri: programlar, ses (Core Audio), medya tuşları, pencereler, güç
+src/Sevil.Actions   Windows işleri: programlar ve oyunlar, ses (Core Audio), Bluetooth, medya, güç; haber, Vikipedi, yerel dil modeli (Llm/)
 src/Sevil.App       WPF arayüz: sağ üst baloncuk ve animasyonlar, açık/koyu tema, kısayol, tepsi, ayarlar (WPF UI)
-tests/Sevil.Tests   84 test: birim testleri, doğruluk testi, uçtan uca yardımcılar
+tests/Sevil.Tests   136 test: birim testleri, doğruluk testi, gerçek kullanıcı cümleleri
 data/intents        komut başına eğitim örnekleri
-scripts/            model indirme, efekt seslerini üretme
+scripts/            model indirme (anlam modeli, dil modeli), efekt seslerini üretme
 ```
 
 Testler: `dotnet test`. Geliştirici kipleri: `Sevil.exe --say "saat kaç" sonuc.png` bir cümleyi gerçekten işler ve sonucu kaydeder (sorular otomatik "vazgeç" ile cevaplanır); `Sevil.exe --demo-states klasör` arayüz hallerinin görüntülerini, `Sevil.exe --demo-anim klasör dark|light` animasyon karelerini kaydeder.
@@ -128,14 +147,16 @@ Testler: `dotnet test`. Geliştirici kipleri: `Sevil.exe --say "saat kaç" sonuc
 
 ## English summary
 
-**S.E.V.I.L** is a small, fully local desktop assistant for Windows that understands Turkish. Press a hotkey, type what you want ("open whatsapp", "play tarkan on spotify", "what's the weather tomorrow", "uninstall discord") and it does it in the background, answering in a small animated bubble at the top right (light and dark themes).
+**S.E.V.I.L** is a small, fully local desktop assistant for Windows that understands Turkish. Press a hotkey, type what you want ("open whatsapp", "play tarkan on spotify", "what's the weather tomorrow", "connect my airpods", "news about X", "launch fifa") and it does it in the background, answering in a small animated bubble at the top right (light and dark themes).
 
-- **Not if-else:** a pretrained multilingual sentence model (multilingual-e5-small, ONNX, CPU) plus character n-grams feed a softmax classifier trained in-app on ~1100 examples with auto-generated typo variants. **97.2%** intent accuracy on 218 unseen, mostly misspelled or casual test sentences.
+- **Not if-else:** a pretrained multilingual sentence model (multilingual-e5-small, ONNX, CPU) plus character n-grams feed a softmax classifier trained in-app on ~1280 examples with auto-generated typo variants. **95.5%** intent accuracy on 268 unseen, mostly misspelled or casual test sentences.
+- **Local LLM fallback:** unclear or unknown requests go to Qwen3-4B-Instruct-2507 (Q4_K_M GGUF) running on the GPU via LLamaSharp/Vulkan. Its output is grammar-constrained (GBNF) to the fixed command list, so it can route but never invent commands; general questions are researched in the background (Wikipedia plus Bing/DuckDuckGo results and the most relevant paragraphs of the top pages) and answered with the sources shown. Unloaded after 10 idle minutes.
+- **More skills:** Google News headlines, Steam/Epic game launching, Bluetooth headphone reconnect via the Core Audio device topology and the BT driver's `IKsControl`.
 - **Learns while you use it:** when unsure it offers the top choices, and your pick is added to the training set and the model retrains in the background. Unknown requests are logged for new skills.
 - **Safe by design:** uninstall/shutdown always ask for confirmation (focus on "No"), user text is never executed as a command.
-- **Stack:** C# / .NET 10, WPF + WPF UI, ONNX Runtime, Microsoft.ML.Tokenizers, Windows UI Automation, Open-Meteo, xUnit (84 tests).
+- **Stack:** C# / .NET 10, WPF + WPF UI, ONNX Runtime, Microsoft.ML.Tokenizers, LLamaSharp (llama.cpp), Windows UI Automation, Open-Meteo, xUnit (136 tests).
 
-Setup: `.\scripts\download-model.ps1`, then `dotnet run --project src/Sevil.App -c Release`.
+Setup: `.\scripts\download-model.ps1` (and optionally `.\scripts\download-llm.ps1`), then `dotnet run --project src/Sevil.App -c Release`.
 
 Built with AI assistance (Anthropic's Claude; training sentences and sound effects drafted with Google Gemini and reviewed).
 

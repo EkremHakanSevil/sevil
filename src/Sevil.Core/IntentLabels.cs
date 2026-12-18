@@ -12,7 +12,7 @@ public static class IntentLabels
         ["youtube.search"] = "YouTube'da ara", ["site.open"] = "Site aç", ["folder.open"] = "Klasör aç",
         ["screenshot"] = "Ekran görüntüsü", ["pc.lock"] = "Kilitle", ["power.shutdown"] = "Bilgisayarı kapat",
         ["power.restart"] = "Yeniden başlat", ["power.sleep"] = "Uyku modu", ["time.now"] = "Saat / tarih",
-        ["timer.set"] = "Zamanlayıcı", ["weather"] = "Hava durumu",
+        ["timer.set"] = "Zamanlayıcı", ["weather"] = "Hava durumu", ["news"] = "Haber araştır", ["bluetooth.connect"] = "Bluetooth bağla", ["bluetooth.disconnect"] = "Bluetooth ayır", ["answer"] = "Soru cevapla",
     };
 
     public static string For(string intent) => Labels.GetValueOrDefault(intent, intent);

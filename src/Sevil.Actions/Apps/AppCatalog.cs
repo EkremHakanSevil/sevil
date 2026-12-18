@@ -25,6 +25,15 @@ public sealed class AppCatalog(IReadOnlyList<InstalledApp> apps)
         ["sticky notes"] = ["yapiskan notlar"], ["yapiskan notlar"] = ["sticky notes"],
         ["vscode"] = ["visual studio code"], ["vs code"] = ["visual studio code"], ["code"] = ["visual studio code"],
         ["edge"] = ["microsoft edge"], ["word"] = ["microsoft word", "word"], ["excel"] = ["microsoft excel", "excel"],
+        // Oyunlar: herkesin kullandığı kısa adlar ve eski adlar (FIFA artık "EA SPORTS FC").
+        ["fifa"] = ["ea sports fc", "fc 27", "fc 26", "fc 25", "fc 24", "fifa 23"], ["fc"] = ["ea sports fc"],
+        ["lol"] = ["league of legends"], ["league"] = ["league of legends"], ["valo"] = ["valorant"],
+        ["cs"] = ["counter-strike 2"], ["cs2"] = ["counter-strike 2"], ["csgo"] = ["counter-strike 2"], ["counter"] = ["counter-strike 2"],
+        ["gta"] = ["grand theft auto v", "grand theft auto v enhanced"], ["gta 5"] = ["grand theft auto v"], ["gta v"] = ["grand theft auto v"],
+        ["pubg"] = ["pubg: battlegrounds"], ["rl"] = ["rocket league"], ["mc"] = ["minecraft launcher", "minecraft"],
+        ["r6"] = ["tom clancy's rainbow six siege"], ["rainbow"] = ["tom clancy's rainbow six siege"], ["dota"] = ["dota 2"],
+        ["apex"] = ["apex legends"], ["cod"] = ["call of duty"], ["pes"] = ["efootball"], ["ets"] = ["euro truck simulator 2"],
+        ["ets2"] = ["euro truck simulator 2"], ["rdr2"] = ["red dead redemption 2"], ["ea"] = ["ea app", "ea"], ["riot"] = ["riot client"],
         ["takvim"] = ["calendar"], ["kamera"] = ["camera"], ["camera"] = ["kamera"], ["saat"] = ["alarms & clock", "alarmlar ve saat"],
     };
 
@@ -51,6 +60,12 @@ public sealed class AppCatalog(IReadOnlyList<InstalledApp> apps)
         var reg = RegistryApps();
         var merged = new Dictionary<string, InstalledApp>(StringComparer.OrdinalIgnoreCase);
         foreach (var (name, id) in start) merged[name] = new InstalledApp(name, id, null);
+        try
+        {
+            foreach (var game in GameLibraries.Find())   // kısayolu olmayan Steam/Epic oyunları
+                if (!merged.Keys.Any(k => NameKey(k) == NameKey(game.Name))) merged[game.Name] = game;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         foreach (var (name, uninstall) in reg)
         {
             // Başlat menüsündeki ad kayıttakiyle birebir olmayabilir ("Discord" / "Discord Inc").

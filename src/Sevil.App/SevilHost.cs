@@ -1,5 +1,6 @@
 using Sevil.Actions;
 using Sevil.Actions.Apps;
+using Sevil.Actions.Llm;
 using Sevil.Actions.Os;
 using Sevil.Core;
 using Sevil.Core.Features;
@@ -19,6 +20,8 @@ public sealed class SevilHost
     public LearningStore Store { get; } = new(DataDir);
     public Assistant? Assistant { get; private set; }
     public ActionRouter Router { get; }
+    public LocalLlm Llm { get; }
+    public LlmRouter LlmRouter { get; }
     public string? StartupError { get; private set; }
 
     readonly Task<AppCatalog> _catalog;
@@ -26,7 +29,9 @@ public sealed class SevilHost
     public SevilHost()
     {
         _catalog = AppCatalog.LoadAsync();
-        Router = new ActionRouter(ActionCatalog.Create(() => _catalog, Timers, () => Settings.Location));
+        Llm = new LocalLlm(Path.Combine(ModelDir(), LocalLlm.FileName)) { Enabled = Settings.LlmEnabled };
+        LlmRouter = new LlmRouter(Llm);
+        Router = new ActionRouter(ActionCatalog.Create(() => _catalog, Timers, () => Settings.Location, Llm));
     }
 
     /// <summary>Model yükleme ve eğitim; birkaç saniye sürer, arayüz bu sırada "Hazırlanıyor" der.</summary>
@@ -34,13 +39,14 @@ public sealed class SevilHost
     {
         try
         {
-            var modelDir = FindDir("models", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "S.E.V.I.L", "models"));
+            var modelDir = ModelDir();
             var embedder = new EmbeddingCache(new E5Embedder(modelDir), Path.Combine(DataDir, "cache", "embeddings.bin"));
             var intents = IntentData.LoadDirectory(FindDir(Path.Combine("data", "intents"), null));
             var assistant = new Assistant(embedder, intents, Store, Settings);
             await assistant.TrainAsync();
             Assistant = assistant;
             _ = _catalog;   // program listesi arka planda yüklenmeye devam eder
+            _ = Llm.EnsureLoadedAsync();   // dil modeli arka planda ekran kartına yüklenir (~2-3 sn)
         }
         catch (ModelMissingException)
         {
@@ -57,7 +63,12 @@ public sealed class SevilHost
         Settings = s;
         SettingsStore.Save(DataDir, s);
         if (Assistant is not null) Assistant.Settings = s;
+        Llm.Enabled = s.LlmEnabled;
+        if (s.LlmEnabled) _ = Llm.EnsureLoadedAsync();
     }
+
+    static string ModelDir() =>
+        FindDir("models", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "S.E.V.I.L", "models"));
 
     /// <summary>Exe'nin yanında, yoksa üst klasörlerde (geliştirirken repo kökü) arar.</summary>
     static string FindDir(string relative, string? fallback)

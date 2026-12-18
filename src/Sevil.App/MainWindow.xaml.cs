@@ -18,7 +18,8 @@ public enum BubbleKind { Done, Error, Ask, Info }
 /// </summary>
 public partial class MainWindow : Window
 {
-    const double FullWidth = 360, PillHeight = 52, Ball = 52;
+    const double FullWidth = 360, WideWidth = 430, PillHeight = 52, Ball = 52;
+    string? _link;   // sonuç kartına tıklayınca açılacak adres (haber, Vikipedi)
     static readonly Duration Fast = TimeSpan.FromMilliseconds(160), Morph = TimeSpan.FromMilliseconds(280);
     static readonly IEasingFunction EaseOut = new CubicEase { EasingMode = EasingMode.EaseOut };
     static readonly IEasingFunction EaseInOut = new CubicEase { EasingMode = EasingMode.EaseInOut };
@@ -47,7 +48,12 @@ public partial class MainWindow : Window
         PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { _pendingChoice?.TrySetResult(null); if (!_busy) HideBox(); } };
         Card.MouseEnter += (_, _) => _autoHide?.Cancel();   // okurken kapanmasın
         Card.MouseLeave += (_, _) => { if (_mode == Mode.Result && _pendingChoice is null && _hideMs > 0) ScheduleHide(2000); };
-        Card.MouseLeftButtonUp += (_, _) => { if (_mode == Mode.Result && _pendingChoice is null) HideBox(); };
+        Card.MouseLeftButtonUp += (_, _) =>
+        {
+            if (_mode != Mode.Result || _pendingChoice is not null) return;
+            if (_link is { } link) { try { Sevil.Actions.Platform.Shell.Open(link); } catch { } }
+            HideBox();
+        };
     }
 
     /// <summary>Uygulamadan çıkılırken true: ancak o zaman pencere gerçekten kapanır.</summary>
@@ -155,9 +161,11 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Sonuç hali: top sağ üstte kart olarak açılır. Soru yoksa bir süre sonra kendiliğinden kapanır.</summary>
-    void ShowResult(string message, BubbleKind kind, SymbolRegular? icon = null, IReadOnlyList<(string Id, string Label)>? buttons = null, int focusIndex = 0)
+    void ShowResult(string message, BubbleKind kind, SymbolRegular? icon = null, IReadOnlyList<(string Id, string Label)>? buttons = null, int focusIndex = 0, string? link = null)
     {
         _autoHide?.Cancel();
+        _link = link;
+        var width = message.Length > 120 ? WideWidth : FullWidth;   // uzun cevaplar (haber, bilgi) geniş kartta
         var appearing = _mode == Mode.Hidden;
         _mode = Mode.Result;
         StopDots();
@@ -190,13 +198,13 @@ public partial class MainWindow : Window
         }
 
         ResultLayer.Visibility = Visibility.Visible;
-        ResultLayer.Measure(new Size(FullWidth - 2, double.PositiveInfinity));
+        ResultLayer.Measure(new Size(width - 2, double.PositiveInfinity));
         var height = Math.Max(PillHeight, ResultLayer.DesiredSize.Height + 2);
         Card.CornerRadius = new CornerRadius(height > PillHeight + 4 ? 18 : PillHeight / 2);
         Fade(InputLayer, false);
         Fade(BallLayer, false);
         Fade(ResultLayer, true, delayMs: 90);
-        Animate(Card, WidthProperty, FullWidth, Morph, EaseOut);
+        Animate(Card, WidthProperty, width, Morph, EaseOut);
         Animate(Card, HeightProperty, height, Morph, EaseOut);
 
         if (made.Count > 0)
@@ -207,7 +215,7 @@ public partial class MainWindow : Window
         }
         else
         {
-            _hideMs = Math.Clamp(2800 + 45 * message.Length, 3500, 10000) + (kind == BubbleKind.Error ? 1500 : 0);
+            _hideMs = Math.Clamp(2800 + 50 * message.Length, 3500, 22000) + (kind == BubbleKind.Error ? 1500 : 0);   // okuma süresi
             ScheduleHide(_hideMs);
         }
     }
@@ -275,7 +283,8 @@ public partial class MainWindow : Window
         if (results.Count == 0) { ShowResult("Tamam, yapmıyorum.", BubbleKind.Info); return; }
         var ok = results.All(r => r.Ok);
         var message = string.Join("\n", results.Select(r => r.Message));
-        ShowResult(message, ok ? BubbleKind.Done : BubbleKind.Error, ok ? IconFor(_intent, message) : null);
+        ShowResult(message, ok ? BubbleKind.Done : BubbleKind.Error, ok ? IconFor(_intent, message) : null,
+            link: results.Count == 1 ? results[0].Link : null);
         _sounds.Play(ok ? "success" : "error");
     }
 
@@ -287,6 +296,7 @@ public partial class MainWindow : Window
             case Execute e:
                 return await Run(e);
             case Choose c:
+                if (await ViaLlm(c.Text) is { } resolved) return resolved;   // dil modeli çözebildiyse soru sormadan yap
                 var options = c.Options.Select(o => (o.Intent, IntentLabels.For(o.Intent))).Append(("", "Hiçbiri")).ToList();
                 var picked = await Ask($"Emin olamadım. \"{c.Text}\" ile ne demek istedin?", options);
                 if (picked is null) return null;
@@ -298,10 +308,24 @@ public partial class MainWindow : Window
                 ShowThinking();
                 return await Run(assistant.Teach(c.Text, picked));   // cümle öğrenilir, model arka planda yeniden eğitilir
             case Unknown u:
+                if (await ViaLlm(u.Text) is { } answered) return answered;
                 return ActionResult.Fail($"Bunu henüz bilmiyorum. \"{u.Text}\" isteğini öğrenme listesine yazdım.");
             default:
                 return ActionResult.Fail("Anlamadım.");
         }
+    }
+
+    /// <summary>Sınıflandırıcının çözemediği cümle: dil modeli komuta çevirir ya da soruyu cevaplar. Model yoksa null.</summary>
+    async Task<ActionResult?> ViaLlm(string text)
+    {
+        if (!_host.LlmRouter.IsAvailable) return null;
+        Sevil.Actions.Llm.LlmRoute? route;
+        try { route = await _host.LlmRouter.RouteAsync(text); }
+        catch { return null; }
+        if (route is null) return null;
+        // Şarkı tarifinin tamamı şarkı çözücüye gider ("bir feati vardı onu" bilgisi kaybolmasın; çözücü sanatçıları kendisi çıkarıp katalogda arar).
+        var arg = route.Intent == "music.play" && route.Arg.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length > 1 ? text : route.Arg;
+        return await Run(new Execute(text, route.Intent, arg, 1f));   // tehlikeli işler Run içinde yine onay ister
     }
 
     async Task<ActionResult?> Run(Execute e)
@@ -370,6 +394,9 @@ public partial class MainWindow : Window
         "power.shutdown" or "power.restart" or "power.sleep" => SymbolRegular.Power24,
         "time.now" => SymbolRegular.Clock24,
         "timer.set" => SymbolRegular.Timer24,
+        "news" => SymbolRegular.News24,
+        "bluetooth.connect" or "bluetooth.disconnect" => SymbolRegular.BluetoothConnected24,
+        "answer" => SymbolRegular.Sparkle24,
         _ => SymbolRegular.CheckmarkCircle24,
     };
 
@@ -414,11 +441,18 @@ public partial class MainWindow : Window
         e.BeginAnimation(p, new DoubleAnimation(from, to, d) { EasingFunction = ease ?? EaseInOut, FillBehavior = FillBehavior.HoldEnd });
     }
 
+    static readonly Dictionary<UIElement, int> FadeGeneration = [];
+
+    /// <summary>
+    /// Katmanı yumuşakça gösterir/gizler. Her çağrı bir sıra numarası alır: eski bir "gizle" animasyonunun bitişi,
+    /// arada yeniden gösterilmiş katmanı kapatamaz (hızlı sonuçlarda boş beyaz kart hatası buydu).
+    /// </summary>
     static void Fade(UIElement e, bool show, int delayMs = 0)
     {
+        var generation = FadeGeneration[e] = FadeGeneration.GetValueOrDefault(e) + 1;
         if (show) e.Visibility = Visibility.Visible;
         var a = new DoubleAnimation(show ? 1 : 0, TimeSpan.FromMilliseconds(show ? 180 : 110)) { BeginTime = TimeSpan.FromMilliseconds(delayMs) };
-        if (!show) a.Completed += (_, _) => { if (e.Opacity == 0) e.Visibility = Visibility.Collapsed; };
+        if (!show) a.Completed += (_, _) => { if (FadeGeneration[e] == generation) e.Visibility = Visibility.Collapsed; };
         e.BeginAnimation(OpacityProperty, a);
     }
 
@@ -491,7 +525,7 @@ public partial class MainWindow : Window
     public Rect CardBounds()
     {
         var right = Root.ActualWidth;
-        var w = FullWidth + 40;
+        var w = Math.Max(FullWidth, Card.ActualWidth) + 40;
         var top = Card.Margin.Top - 16;
         return new Rect(right - w, top, w, Math.Max(Card.ActualHeight + Card.Margin.Top, Dots.Margin.Top + 20) + 22 - top);
     }

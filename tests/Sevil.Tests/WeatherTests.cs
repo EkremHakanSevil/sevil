@@ -78,3 +78,193 @@ public class WeatherTests
         Assert.Equal(expected, SlotExtractor.Remainder(text, def));
     }
 }
+
+public class LlmTextTests
+{
+    [Theory]
+    [InlineData("{\"intent\":\"weather\",\"arg\":\"dışarısı\"}", "")]
+    [InlineData("{\"intent\":\"weather\",\"arg\":\"İzmir\"}", "İzmir")]
+    public void Router_Parse_DropsNonPlaceWeatherArg(string json, string arg) =>
+        Assert.Equal(arg, Sevil.Actions.Llm.LlmRouter.Parse(json)?.Arg);
+
+    [Theory]
+    [InlineData("Bir. İki. Üç.", 2, "Bir. İki.")]
+    [InlineData("Ben S.E.V.I.L. Sana yardım ederim. Başka?", 1, "Ben S.E.V.I.L.")]
+    [InlineData("Ben S.E.V.I.L. Sana yardım ederim. Başka?", 2, "Ben S.E.V.I.L. Sana yardım ederim.")]
+    [InlineData("Uzunluğu 1.355 km. Bitti.", 1, "Uzunluğu 1.355 km.")]
+    [InlineData("Nokta yok", 2, "Nokta yok")]
+    [InlineData("A. Einstein fizikçidir. Bitti.", 1, "A. Einstein fizikçidir.")]
+    public void FirstSentences_KeepsAbbreviations(string text, int n, string expected) =>
+        Assert.Equal(expected, Sevil.Actions.Llm.LocalLlm.FirstSentences(text, n));
+
+    [Fact]
+    public void Clean_StripsMarkdownAndThink() =>
+        Assert.Equal("Einstein bir fizikçidir. Görelilik.",
+            Sevil.Actions.Llm.LocalLlm.Clean("<think>\n\n</think>\n**Einstein** bir fizikçidir.\n- Görelilik.<|im_end|>"));
+
+    [Theory]
+    [InlineData("{\"intent\":\"music.play\",\"arg\":\"drake\"}", "music.play", "drake")]
+    [InlineData("{\"intent\":\"uydurma\",\"arg\":\"\"}", null, null)]
+    [InlineData("bozuk", null, null)]
+    public void Router_Parse(string json, string? intent, string? arg)
+    {
+        var r = Sevil.Actions.Llm.LlmRouter.Parse(json);
+        Assert.Equal(intent, r?.Intent);
+        Assert.Equal(arg, r?.Arg);
+    }
+
+    [Theory]
+    [InlineData("einstein", "Albert Einstein", true)]
+    [InlineData("galatasaray", "Galatasaray SK", true)]
+    [InlineData("türkiyenin en uzun nehri", "Kızılırmak Kızılırmak, Türkiye'nin en uzun nehridir.", true)]
+    [InlineData("osmanlı devleti", "Mozart Avusturyalı besteci.", false)]
+    [InlineData("türkiyenin uzun nehri", "Türkiye Türkiye, Anadolu ve Trakya'da bir ülkedir.", false)]
+    public void Wiki_Related(string topic, string title, bool expected) =>
+        Assert.Equal(expected, Sevil.Actions.Web.AnswerAction.Related(topic, title));
+}
+
+public class GameTests
+{
+    [Fact]
+    public void ParseAcf_ReadsNameAndId()
+    {
+        var g = Sevil.Actions.Apps.GameLibraries.ParseAcf("\"AppState\"\n{\n\t\"appid\"\t\t\"4080220\"\n\t\"name\"\t\t\"EA SPORTS FC™ 27\"\n}");
+        Assert.Equal("EA SPORTS FC™ 27", g?.Name);
+        Assert.Equal("steam://rungameid/4080220", g?.AppId);
+        Assert.Null(Sevil.Actions.Apps.GameLibraries.ParseAcf("\"appid\" \"228980\"\n\"name\" \"Steamworks Common Redistributables\""));
+    }
+
+    [Theory]
+    [InlineData("fifa", "EA SPORTS FC™ 27")]
+    [InlineData("fıfa", "EA SPORTS FC™ 27")]
+    [InlineData("lol", "League of Legends")]
+    [InlineData("discord", "Discord")]
+    public void Find_KnowsGameNicknames(string query, string expected)
+    {
+        var catalog = new Sevil.Actions.Apps.AppCatalog([
+            new("EA SPORTS FC™ 27", "steam://rungameid/4080220", null), new("League of Legends", "x", null),
+            new("Discord", "y", null), new("EA", "z", null), new("Steam", "s", null)]);
+        Assert.Equal(expected, catalog.Find(query)?.Name);
+    }
+}
+
+public class BluetoothTests
+{
+    static readonly Sevil.Actions.Platform.BtAudioDevice Pods = new("Ali’s AirPods", "Kulaklıklar (Ali’s AirPods Stereo)", false);
+    static readonly Sevil.Actions.Platform.BtAudioDevice Jbl = new("JBL Flip 6", "Hoparlör (JBL Flip 6)", true);
+
+    [Theory]
+    [InlineData("Kulaklıklar (Ali’s AirPods Stereo)", "Ali’s AirPods")]
+    [InlineData("Kulaklık (Ali’s AirPods Hands-Free AG Audio)", "Ali’s AirPods")]
+    [InlineData("Kulaklık (Ali’s AirPods - Find My Hands-Free AG Audio)", "Ali’s AirPods")]
+    public void DeviceName_StripsProfile(string endpoint, string expected) =>
+        Assert.Equal(expected, Sevil.Actions.Platform.BluetoothAudio.DeviceName(endpoint));
+
+    [Theory]
+    [InlineData("airpodsumu", "Ali’s AirPods")]
+    [InlineData("jbl", "JBL Flip 6")]
+    [InlineData("", "JBL Flip 6")]          // ad yoksa bağlı olan
+    [InlineData("kulaklığımı", "JBL Flip 6")]
+    [InlineData("sony", null)]
+    public void Pick_ByName(string said, string? expected) =>
+        Assert.Equal(expected, Sevil.Actions.Os.BluetoothAction.Pick([Pods, Jbl], said)?.Name);
+
+    [Fact]
+    public void Pick_SingleDevice_GenericWord() =>
+        Assert.Equal("Ali’s AirPods", Sevil.Actions.Os.BluetoothAction.Pick([Pods], "kulaklığı")?.Name);
+}
+
+public class SongResolverTests
+{
+    static readonly Sevil.Actions.Media.Track[] Catalog =
+    [
+        new("Future", "Life Is Good (feat. Drake)"),
+        new("Future", "WAIT FOR U (feat. Drake & Tems)"),
+        new("Drake & Future", "Jumpman"),
+        new("Rihanna", "Work (feat. Drake)"),
+        new("Drake", "God's Plan"),
+        new("Red Velvet", "Future"),
+    ];
+
+    [Theory]
+    [InlineData("abi futurela drakenin bir feati vardı onu", true)]
+    [InlineData("future drake ortak bi şarkısı vardı onu aç hele", true)]
+    [InlineData("gods plan", false)]
+    [InlineData("tarkan kuzu kuzu", false)]
+    public void NeedsResolving(string query, bool expected) =>
+        Assert.Equal(expected, Sevil.Actions.Media.SongResolver.NeedsResolving(query));
+
+    [Fact]
+    public void Pick_BothArtistsMustBeCredited_TitleInNameDoesNotCount()
+    {
+        var picked = Sevil.Actions.Media.SongResolver.Pick(Catalog, new(["Future", "Drake"], ""));
+        Assert.Equal(["Life Is Good", "WAIT FOR U", "Jumpman"], picked.Select(t => t.BareName));
+    }
+
+    [Fact]
+    public void Pick_GivenTitleComesFirst()
+    {
+        var picked = Sevil.Actions.Media.SongResolver.Pick(Catalog, new(["Drake"], "Jumpman"));
+        Assert.Equal("Jumpman", picked[0].BareName);
+    }
+
+    [Fact]
+    public void Parse_ReadsArtistsAndTitle()
+    {
+        var q = Sevil.Actions.Media.SongResolver.Parse("{\"artists\":[\"Future\",\"Drake\"],\"title\":\"\"}");
+        Assert.Equal(["Future", "Drake"], q!.Artists);
+        Assert.Null(Sevil.Actions.Media.SongResolver.Parse("{\"artists\":[],\"title\":\"\"}"));
+    }
+
+    [Fact]
+    public void StripHints_DropsDescriptionWords() =>
+        Assert.Equal("futurela drakenin", Sevil.Actions.Media.SongResolver.StripHints("abi futurela drakenin bir feati vardı onu"));
+}
+
+public class WebSearchTests
+{
+    const string Html = """
+        <div class="result results_links results_links_deep web-result ">
+          <h2 class="result__title"><a rel="nofollow" class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fwww.ornek.com%2Fhaber%2F1&amp;rut=abc">Yeni <b>teknik direktör</b> belli oldu</a></h2>
+          <div class="result__extras"><a class="result__url" href="x">ornek.com</a></div>
+          <a class="result__snippet" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fwww.ornek.com%2Fhaber%2F1">Takım yeni <b>teknik direktörü</b> ile 2 yıllık sözleşme imzaladı &amp; açıkladı.</a>
+        </div>
+        <div class="result results_links results_links_deep web-result result--ad">
+          <h2 class="result__title"><a rel="nofollow" class="result__a" href="https://duckduckgo.com/y.js?ad_domain=reklam.com">Reklam</a></h2>
+          <a class="result__snippet" href="x">Satın al</a>
+        </div>
+        """;
+
+    [Fact]
+    public void Parse_ReadsRealUrlTitleSnippet_SkipsAds()
+    {
+        var r = Assert.Single(Sevil.Actions.Web.WebSearch.ParseDuckDuckGo(Html));
+        Assert.Equal("https://www.ornek.com/haber/1", r.Url);
+        Assert.Equal("ornek.com", r.Site);
+        Assert.Equal("Yeni teknik direktör belli oldu", r.Title);
+        Assert.Equal("Takım yeni teknik direktörü ile 2 yıllık sözleşme imzaladı & açıkladı.", r.Snippet);
+    }
+
+    [Fact]
+    public void ParseBing_DecodesRedirectUrl()
+    {
+        const string bing = """<li class="b_algo" data-id><h2><a target="_blank" href="https://www.bing.com/ck/a?!&amp;&amp;p=1&amp;u=a1aHR0cHM6Ly93d3cub3JuZWsuY29tLnRyL2hhYmVyLzE&amp;ntb=1"><strong>Yeni</strong> teknik direkt&#246;r</a></h2><div class="b_caption"><p class="b_lineclamp2"><span class="news_dt">2 saat önce</span>&nbsp;&#0183; Kulüp açıkladı …<a class="b_algoReadMore" href="x">Devamını oku</a></p></div></li>""";
+        var r = Assert.Single(Sevil.Actions.Web.WebSearch.ParseBing(bing));
+        Assert.Equal("https://www.ornek.com.tr/haber/1", r.Url);
+        Assert.Equal("Yeni teknik direktör", r.Title);
+        Assert.Equal("2 saat önce · Kulüp açıkladı …", r.Snippet);
+    }
+
+    [Fact]
+    public void Relevant_PicksMatchingParagraphs_SkipsScriptsAndMenus()
+    {
+        var page = "<nav><p>Ana sayfa menü bağlantıları teknik direktör spor haberleri listesi burada duruyor</p></nav>" +
+                   "<p>Hava bugün güneşli olacak, meteoroloji uyardı ve hafta sonu yağmur beklendiğini açıkladı.</p>" +
+                   "<p>Kulüp, yeni teknik direktörü Ahmet Yılmaz ile iki yıllık sözleşme imzaladığını duyurdu.</p>" +
+                   "<script>var p = '<p>teknik direktör teknik direktör</p>';</script>";
+        var text = Sevil.Actions.Web.WebSearch.Relevant(page, "takımın teknik direktörü kim", 500);
+        Assert.Contains("Ahmet Yılmaz", text);
+        Assert.DoesNotContain("meteoroloji", text);
+        Assert.DoesNotContain("menü", text);
+    }
+}
