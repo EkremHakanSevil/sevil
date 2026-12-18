@@ -308,10 +308,15 @@ public partial class MainWindow : Window
         {
             // Öncekine bağlı kısa mesaj ("peki ya cuma?"): dil modeli tek başına anlaşılır bir isteğe çevirir.
             var history = _host.Conversation.Recent(DateTime.Now);
-            if (history.Count > 0 && _host.FollowUps.IsAvailable && Sevil.Actions.Llm.FollowUpRewriter.LooksLikeFollowUp(text))
-                text = await _host.FollowUps.RewriteAsync(history, text);
-            LastUnderstood = text;
             var decisions = await Task.Run(() => assistant.Decide(text));
+            var confidence = decisions is [Execute { } only] ? only.Confidence : 0f;
+            if (history.Count > 0 && _host.FollowUps.IsAvailable && confidence < 0.9f &&
+                (Sevil.Actions.Llm.FollowUpRewriter.LooksLikeFollowUp(text) || Sevil.Actions.Llm.FollowUpRewriter.ShortAndUnclear(text, confidence)))
+            {
+                var rewritten = await _host.FollowUps.RewriteAsync(history, text);
+                if (rewritten != text) { text = rewritten; decisions = await Task.Run(() => assistant.Decide(text)); }
+            }
+            LastUnderstood = text;
             foreach (var d in decisions)
             {
                 var r = await Handle(assistant, d);
@@ -447,6 +452,7 @@ public partial class MainWindow : Window
         "power.shutdown" or "power.restart" or "power.sleep" => SymbolRegular.Power24,
         "time.now" => SymbolRegular.Clock24,
         "timer.set" => SymbolRegular.Timer24,
+        "reminder.set" or "reminder.list" or "reminder.cancel" => SymbolRegular.Alert24,
         "news" => SymbolRegular.News24,
         "bluetooth.connect" or "bluetooth.disconnect" => SymbolRegular.BluetoothConnected24,
         "answer" => SymbolRegular.Sparkle24,

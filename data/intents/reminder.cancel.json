@@ -1,0 +1,43 @@
+{
+  "intent": "reminder.cancel",
+  "keywords": [
+    "hatırlatıcı",
+    "hatırlatıcıyı",
+    "hatırlatıcıları",
+    "hatırlatmayı",
+    "iptal",
+    "sil",
+    "kaldır",
+    "vazgeç",
+    "vazgeçtim",
+    "hepsini",
+    "tümünü"
+  ],
+  "examples": [
+    "su hatırlatıcısını iptal et",
+    "hatırlatıcıların hepsini sil",
+    "toplantı hatırlatmasını kaldır",
+    "hatırlatıcıyı iptal et",
+    "tüm hatırlatıcıları sil",
+    "çamaşır hatırlatmasından vazgeçtim",
+    "ilaç hatırlatıcısını sil",
+    "hatırlatmayı iptal et",
+    "zamanlayıcıyı iptal et",
+    "kurduğum hatırlatıcıyı kaldır",
+    "hatirlaticiyi iptal et",
+    "hepsini iptal et hatırlatıcıların",
+    "fatura hatırlatıcısını sil",
+    "yarınki hatırlatmayı iptal et",
+    "doktor randevusu hatırlatıcısını kaldır",
+    "o hatırlatmaya gerek kalmadı sil",
+    "hatırlatıcıları temizle",
+    "bütün hatırlatmaları kaldır",
+    "maç hatırlatıcısını iptal et",
+    "zamanlayıcıyı durdur",
+    "alarmı iptal et",
+    "hatırlatma kalmasın sil hepsini",
+    "annemi arama hatırlatıcısını sil",
+    "kargo hatırlatmasını iptal et",
+    "son kurduğum hatırlatıcıyı sil"
+  ]
+}

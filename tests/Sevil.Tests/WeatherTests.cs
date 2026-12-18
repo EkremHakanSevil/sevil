@@ -273,7 +273,7 @@ public class ConversationTests
 {
     [Theory]
     [InlineData("peki ya cuma?", true)]
-    [InlineData("izmirde?", true)]
+    [InlineData("izmirde?", false)]   // işaret kelimesi yok: ShortAndUnclear karar verir
     [InlineData("ne zaman öldü", true)]
     [InlineData("daha kısa anlat", true)]
     [InlineData("spotifydan drake god's plan şarkısını çal lütfen hemen şimdi", false)]

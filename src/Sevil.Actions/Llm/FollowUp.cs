@@ -40,12 +40,19 @@ public sealed class FollowUpRewriter(LocalLlm llm)
 
     public bool IsAvailable => llm.IsAvailable;
 
-    /// <summary>Kısa ve öncekine gönderme yapan bir mesaj mı? Uzun, kendi başına bir istek ise yeniden yazmaya gerek yok.</summary>
+    /// <summary>Kısa ve öncekine gönderme yapan bir mesaj mı ("peki ya cuma?", "onu durdur")? Uzun, kendi başına bir istek ise yeniden yazmaya gerek yok.</summary>
     public static bool LooksLikeFollowUp(string text)
     {
         var words = TextNormalizer.Key(text).Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        return words.Length is > 0 and <= 2 || words.Length <= 7 && words.Any(Markers.Contains);   // "izmirde?" gibi tek kelimeler de devamdır
+        return words.Length is > 0 and <= 7 && words.Any(Markers.Contains);
     }
+
+    /// <summary>
+    /// İşaret kelimesi olmayan çok kısa mesaj ("izmirde?"): sınıflandırıcı tek başına emin değilse devam sayılır.
+    /// "hatırlatıcılarım neler" gibi kendi başına anlaşılan kısa istekler yeniden yazılmaz.
+    /// </summary>
+    public static bool ShortAndUnclear(string text, float confidence) =>
+        TextNormalizer.Key(text).Split(' ', StringSplitOptions.RemoveEmptyEntries).Length <= 2 && confidence < 0.8f;
 
     public async Task<string> RewriteAsync(IReadOnlyList<Turn> history, string text, CancellationToken ct = default)
     {

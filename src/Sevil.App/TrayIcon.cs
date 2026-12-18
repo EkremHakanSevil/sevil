@@ -29,6 +29,8 @@ public sealed class TrayIcon : IDisposable
     public void SetHotkey(string hotkey) => _icon.Text = $"S.E.V.I.L ({hotkey})";
 
     public void Warn(string title, string text) => _icon.ShowBalloonTip(5000, title, text, ToolTipIcon.Warning);
+    /// <summary>Windows bildirimi (bildirim merkezinde de kalır).</summary>
+    public void Info(string title, string text) => _icon.ShowBalloonTip(10000, title, text, ToolTipIcon.Info);
 
     public void Dispose()
     {

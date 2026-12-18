@@ -34,7 +34,6 @@ public partial class App : Application
         _tray = new TrayIcon(_host.Settings.Hotkey, () => _window.ShowBox(), OpenSettings, OpenLearning, ExitApp);
         if (!_hotkey.Register(_host.Settings.Hotkey))
             _tray.Warn("Kısayol kullanılamadı", $"{_host.Settings.Hotkey} başka bir program tarafından kullanılıyor. Ayarlardan değiştir.");
-        _host.Timers.Elapsed += label => Dispatcher.Invoke(() => _window.Notify($"{label} doldu."));
 
         var demoIndex = Array.IndexOf(e.Args, "--demo-states");
         if (demoIndex >= 0) { await RunDemo(e.Args.ElementAtOrDefault(demoIndex + 1) ?? "docs/ekran"); return; }
@@ -56,6 +55,14 @@ public partial class App : Application
         if (sayIndex >= 0) { await RunSay(e.Args[sayIndex + 1], e.Args.ElementAtOrDefault(sayIndex + 2) ?? "say.png"); return; }
 
         if (_host.Settings.StartWithWindows) Autostart.Apply(true);   // program klasörü değiştiyse başlangıç kaydını güncelle
+        // Hatırlatıcılar yalnızca normal çalışmada (geliştirici kiplerinde çalıp listeden düşmesinler).
+        _host.Reminders.Due += (r, missed) => Dispatcher.Invoke(() =>
+        {
+            var text = missed ? $"Kaçırılan hatırlatma ({r.When:HH:mm}): {r.What}" : $"Hatırlatma: {r.What}";
+            _tray!.Info("S.E.V.I.L", text);   // balon meşgulken de kaybolmasın
+            _window!.Notify(text);
+        });
+        _host.Reminders.Start();
         await _host.InitializeAsync();
         _window.RefreshReady();
         if (_host.StartupError is null) _window.Toast($"S.E.V.I.L hazır. {_host.Settings.Hotkey} ile aç.");
