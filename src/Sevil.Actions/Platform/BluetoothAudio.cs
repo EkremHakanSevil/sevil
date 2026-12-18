@@ -29,7 +29,8 @@ public static unsafe class BluetoothAudio
         var sent = false;
         foreach (var (device, ks) in Endpoints().ToList())
         {
-            if (!sent && device.Name == deviceName)   // bir uç yeterli; aygıtın diğer profilleri onunla birlikte bağlanır
+            // Aygıtın her ucuna (stereo ve hands-free) gönderilir: tek uca giden "ayır" isteği diğer profili bağlı bırakıyordu.
+            if (device.Name == deviceName)
             {
                 var prop = new KsIdentifier { Set = KsPropSetBtAudio, Id = connect ? OneShotReconnect : OneShotDisconnect, Flags = KsPropertyTypeGet };
                 uint returned;

@@ -34,40 +34,79 @@ public sealed class AnswerAction(LocalLlm llm) : ISevilAction
     static readonly CultureInfo Tr = CultureInfo.GetCultureInfo("tr-TR");
 
     public string Intent => "answer";
+
+    /// <summary>Son cevapta dil modeline verilen kaynaklar (geliştirici kipi --say bunu da yazar).</summary>
+    public static string? LastSources { get; private set; }
     public bool NeedsConfirmation => false;
 
     public async Task<ActionResult> RunAsync(ActionRequest r, CancellationToken ct)
     {
-        WikiSummary? wiki = null;
         var topic = r.Remainder.Trim();
         var question = ContentWords(r.Text);
-        if (topic.Length > 0 || question.Split(' ').Length >= 2)
-        {
-            // Önce dil modelinin verdiği konu, uymazsa sorunun kendi kelimeleri. Sayfa soruyla ilgili değilse kullanılmaz.
-            foreach (var q in new[] { topic, question }.Where(q => q.Length > 0).Distinct())
-            {
-                try { wiki = await Wikipedia.FindAsync(q, ct); }
-                catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException or KeyNotFoundException or InvalidOperationException) { wiki = null; }
-                if (wiki is not null && (Related(topic, wiki.Title) || Related(question, wiki.Title + " " + wiki.Extract[..Math.Min(800, wiki.Extract.Length)]))) break;
-                wiki = null;
-            }
-        }
+        // Dil modeli bir konu verdiyse bilgi sorusudur: Vikipedi ve web aynı anda aranır. Sohbette ("nasılsın") konu boş gelir, aranmaz.
+        var wikiTask = topic.Length > 0 || question.Split(' ').Length >= 2 ? FindWikiAsync(topic, question, ct) : Task.FromResult<WikiSummary?>(null);
+        var webTask = topic.Length > 0 ? SearchWebAsync(r.Text, ct) : Task.FromResult(new List<WebResult>());
+        var wiki = await wikiTask;
+        var web = await webTask;
+
+        // Vikipedi dışındaki ilk iki sonucun sayfası okunur (en ilgili paragraflar); özetler tek başına çoğu zaman yetmez.
+        var toRead = web.Where(w => !w.Site.Contains("wikipedia.org")).Take(2).ToList();
+        var pages = await Task.WhenAll(toRead.Select(w => WebSearch.ReadRelevantAsync(w.Url, r.Text, 900, ct)));
+        var read = toRead.Zip(pages).Where(p => p.Second.Length > 0).ToList();
 
         if (!llm.IsAvailable)
-            return wiki is null
-                ? ActionResult.Fail("Bunu cevaplamak için bilgi modeli gerekli: scripts/download-llm.ps1 dosyasını çalıştır.")
-                : ActionResult.Done(FirstSentences(wiki.Extract, 3) + "\nKaynak: Vikipedi · tıkla, aç", wiki.Url);
+        {
+            if (wiki is not null) return ActionResult.Done(FirstSentences(wiki.Extract, 3) + "\nKaynak: Vikipedi · tıkla, aç", wiki.Url);
+            if (web.FirstOrDefault(w => w.Snippet.Length > 0) is { } top) return ActionResult.Done($"{top.Snippet}\nKaynak: {top.Site} · tıkla, aç", top.Url);
+            return ActionResult.Fail("Bunu cevaplamak için bilgi modeli gerekli: scripts/download-llm.ps1 dosyasını çalıştır.");
+        }
 
+        var sources = Sources(wiki, web, read);
+        LastSources = sources;
         var system =
             "Kullanıcının bilgisayarındaki Türkçe konuşan, samimi ve yardımsever bir asistansın (adın S.E.V.I.L). " +
             "Kendini tanıtma; selamlaşmaya kısa ve doğal karşılık ver, soruya doğrudan cevap ver. En fazla 3 kısa cümle, düz metin. " +
-            "Bilmediğin ya da emin olmadığın ayrıntıyı uydurma. " +
-            (wiki is null
+            (sources.Length == 0
                 ? "Emin olmadığın bilgiyi uydurma; bilmiyorsan açıkça söyle."
-                : $"Cevabı aşağıdaki Vikipedi bilgisinden çıkar, onunla çelişme ve bilgide olmayan ayrıntı ekleme.\nVikipedi ({wiki.Title}): {wiki.Extract}");
-        var answer = LocalLlm.FirstSentences(await llm.ChatAsync(system, r.Text, maxTokens: 200, temperature: wiki is null ? 0.5f : 0.2f, ct: ct), wiki is null ? 3 : 2);   // fazlası çoğu zaman uydurma ayrıntı
+                : $"Bugünün tarihi: {DateTime.Now.ToString("d MMMM yyyy", Tr)}. Cevabı aşağıdaki kaynaklardan çıkar ve kaynaklarda olmayan ayrıntı ekleme. Kaynaklar çelişirse daha güncel görüneni " +
+                  "(yakın tarihli haber) tercih et. Kaynaklarda cevap yoksa bulamadığını söyle, uydurma. Kaynak adlarını cevapta sayma.\n\n" + sources);
+        var answer = LocalLlm.FirstSentences(await llm.ChatAsync(system, r.Text, maxTokens: 220, temperature: sources.Length == 0 ? 0.5f : 0.2f, ct: ct), sources.Length == 0 ? 3 : 2);   // fazlası çoğu zaman uydurma ayrıntı
         if (answer.Length == 0) return ActionResult.Fail("Buna bir cevap bulamadım.");
-        return wiki is null ? ActionResult.Done(answer) : ActionResult.Done(answer + "\nKaynak: Vikipedi · tıkla, aç", wiki.Url);
+        if (sources.Length == 0) return ActionResult.Done(answer);
+
+        var names = (wiki is null ? [] : new[] { "Vikipedi" }).Concat(read.Select(p => p.First.Site)).Distinct().Take(3).ToList();
+        if (names.Count == 0) names = web.Take(2).Select(w => w.Site).ToList();
+        var link = read.Count > 0 || wiki is null ? WebSearch.PageUrl(r.Text) : wiki.Url;   // web kullanıldıysa tıklayınca arama sonuçları açılır
+        return ActionResult.Done($"{answer}\nKaynak: {string.Join(", ", names)} · tıkla, aç", link);
+    }
+
+    /// <summary>Dil modeline verilen kaynak metni: Vikipedi özeti, arama özetleri ve okunan sayfalardan ilgili paragraflar.</summary>
+    public static string Sources(WikiSummary? wiki, IReadOnlyList<WebResult> web, IReadOnlyList<(WebResult First, string Second)> read)
+    {
+        var sb = new System.Text.StringBuilder();
+        if (wiki is not null) sb.Append("[Vikipedi: ").Append(wiki.Title).Append("] ").Append(wiki.Extract.Length > 1200 ? wiki.Extract[..1200] : wiki.Extract).Append("\n");
+        foreach (var w in web.Where(w => w.Snippet.Length > 0).Take(5)) sb.Append('[').Append(w.Site).Append("] ").Append(w.Title).Append(": ").Append(w.Snippet).Append("\n");
+        foreach (var (w, text) in read) sb.Append('[').Append(w.Site).Append(" sayfasından] ").Append(text).Append("\n");
+        return sb.ToString().Trim();
+    }
+
+    static async Task<WikiSummary?> FindWikiAsync(string topic, string question, CancellationToken ct)
+    {
+        // Önce dil modelinin verdiği konu, uymazsa sorunun kendi kelimeleri. Sayfa soruyla ilgili değilse kullanılmaz.
+        foreach (var q in new[] { topic, question }.Where(q => q.Length > 0).Distinct())
+        {
+            WikiSummary? wiki;
+            try { wiki = await Wikipedia.FindAsync(q, ct); }
+            catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException or KeyNotFoundException or InvalidOperationException) { wiki = null; }
+            if (wiki is not null && (Related(topic, wiki.Title) || Related(question, wiki.Title + " " + wiki.Extract[..Math.Min(800, wiki.Extract.Length)]))) return wiki;
+        }
+        return null;
+    }
+
+    static async Task<List<WebResult>> SearchWebAsync(string query, CancellationToken ct)
+    {
+        try { return await WebSearch.SearchAsync(query, ct); }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { return []; }
     }
 
     static readonly HashSet<string> QuestionWords = ["ne", "neden", "nedir", "nasıl", "nasil", "kim", "kimdir", "kimdi", "hangi", "hangisi", "hangisidir",

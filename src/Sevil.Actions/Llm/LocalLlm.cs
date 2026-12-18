@@ -54,7 +54,7 @@ public sealed class LocalLlm : IDisposable
         {
             try
             {
-                var p = new ModelParams(_path) { ContextSize = 2048, GpuLayerCount = gpuLayers };
+                var p = new ModelParams(_path) { ContextSize = 4096, GpuLayerCount = gpuLayers };
                 _weights = LLamaWeights.LoadFromFile(p);
                 _params = p;
                 OnGpu = gpuLayers > 0;

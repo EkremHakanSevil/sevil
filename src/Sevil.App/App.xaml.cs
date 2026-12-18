@@ -198,7 +198,8 @@ public partial class App : Application
         sw.Restart();
         await w.SubmitAsync(text);
         var took = sw.Elapsed.TotalMilliseconds;
-        File.WriteAllText(Path.ChangeExtension(file, ".txt"), $"hazirlik {init:0.0} sn, istek {took:0} ms, dil modeli: {(_host.Llm.OnGpu ? "ekran karti" : "islemci")}{Environment.NewLine}{w.ResponseText}");
+        File.WriteAllText(Path.ChangeExtension(file, ".txt"), $"hazirlik {init:0.0} sn, istek {took:0} ms, dil modeli: {(_host.Llm.OnGpu ? "ekran karti" : "islemci")}{Environment.NewLine}{w.ResponseText}" +
+            (Sevil.Actions.Web.AnswerAction.LastSources is { Length: > 0 } src ? $"{Environment.NewLine}--- kaynaklar ---{Environment.NewLine}{src}" : ""));
         await Task.Delay(300);
         Save(w, file);
         ExitApp();

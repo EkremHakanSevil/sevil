@@ -39,8 +39,8 @@ public sealed class LlmRouter(LocalLlm llm)
         ("time.now", "SADECE şu anki saat ya da bugünün tarihi soruluyorsa (saat kaç, bugün ayın kaçı)"),
         ("timer.set", "zamanlayıcı/hatırlatıcı kur. arg: süre (ör. 10 dakika)"),
         ("weather", "hava durumu. arg: sadece açıkça bir şehir/ilçe adı söylendiyse o ad, yoksa boş"),
-        ("news", "bir kişi, yer, şirket ya da olay hakkında güncel haberleri araştır. arg: konu; genel gündem için boş"),
-        ("answer", "genel bilgi sorusu, sohbet, öneri, hesap ya da yukarıdakilerin hiçbiri. arg: soru belli bir kişi, yer, eser ya da kavram hakkındaysa onun adı (Vikipedi'de aranacak); selamlaşma, sohbet, öneri, hesap için boş"),
+        ("news", "kullanıcı açıkça haberleri, gündemi ya da son gelişmeleri görmek istiyorsa (haberleri araştır, ne olmuş, ne demiş, ne yazmışlar, gündemde ne var). arg: konu; genel gündem için boş"),
+        ("answer", "bilgi sorusu (kim, ne, ne zaman, kaç, neden, nasıl; güncel olsa da: web'de araştırılıp cevaplanır), sohbet, öneri, hesap ya da yukarıdakilerin hiçbiri. arg: sorunun konusu (kişi, yer, eser, ürün, kavram); selamlaşma, sohbet, öneri, hesap için boş"),
     ];
 
     static readonly string System =
@@ -55,6 +55,9 @@ public sealed class LlmRouter(LocalLlm llm)
         "weeknd ile daft punkın bir feati vardı onu -> {\"intent\":\"music.play\",\"arg\":\"weeknd daft punk feat\"}\n" +
         "şunu bi durdur -> {\"intent\":\"media.pause\",\"arg\":\"\"}\n" +
         "galatasaray başkanı ne demiş -> {\"intent\":\"news\",\"arg\":\"galatasaray başkanı\"}\n" +
+        "arda güler hakkında ispanyada ne yazmışlar -> {\"intent\":\"news\",\"arg\":\"arda güler ispanya\"}\n" +
+        "fenerbahçenin teknik direktörü kim -> {\"intent\":\"answer\",\"arg\":\"Fenerbahçe teknik direktörü\"}\n" +
+        "playstation 6 ne zaman çıkacak -> {\"intent\":\"answer\",\"arg\":\"PlayStation 6\"}\n" +
         "kulaklığımı bilgisayara bağla -> {\"intent\":\"bluetooth.connect\",\"arg\":\"\"}\n" +
         "kulaklık önerir misin -> {\"intent\":\"answer\",\"arg\":\"\"}\n" +
         "tarkanın şu kuzu kuzu şarkısını aç -> {\"intent\":\"music.play\",\"arg\":\"tarkan kuzu kuzu\"}\n" +

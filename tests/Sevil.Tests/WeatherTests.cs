@@ -220,3 +220,51 @@ public class SongResolverTests
     public void StripHints_DropsDescriptionWords() =>
         Assert.Equal("futurela drakenin", Sevil.Actions.Media.SongResolver.StripHints("abi futurela drakenin bir feati vardı onu"));
 }
+
+public class WebSearchTests
+{
+    const string Html = """
+        <div class="result results_links results_links_deep web-result ">
+          <h2 class="result__title"><a rel="nofollow" class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fwww.ornek.com%2Fhaber%2F1&amp;rut=abc">Yeni <b>teknik direktör</b> belli oldu</a></h2>
+          <div class="result__extras"><a class="result__url" href="x">ornek.com</a></div>
+          <a class="result__snippet" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fwww.ornek.com%2Fhaber%2F1">Takım yeni <b>teknik direktörü</b> ile 2 yıllık sözleşme imzaladı &amp; açıkladı.</a>
+        </div>
+        <div class="result results_links results_links_deep web-result result--ad">
+          <h2 class="result__title"><a rel="nofollow" class="result__a" href="https://duckduckgo.com/y.js?ad_domain=reklam.com">Reklam</a></h2>
+          <a class="result__snippet" href="x">Satın al</a>
+        </div>
+        """;
+
+    [Fact]
+    public void Parse_ReadsRealUrlTitleSnippet_SkipsAds()
+    {
+        var r = Assert.Single(Sevil.Actions.Web.WebSearch.ParseDuckDuckGo(Html));
+        Assert.Equal("https://www.ornek.com/haber/1", r.Url);
+        Assert.Equal("ornek.com", r.Site);
+        Assert.Equal("Yeni teknik direktör belli oldu", r.Title);
+        Assert.Equal("Takım yeni teknik direktörü ile 2 yıllık sözleşme imzaladı & açıkladı.", r.Snippet);
+    }
+
+    [Fact]
+    public void ParseBing_DecodesRedirectUrl()
+    {
+        const string bing = """<li class="b_algo" data-id><h2><a target="_blank" href="https://www.bing.com/ck/a?!&amp;&amp;p=1&amp;u=a1aHR0cHM6Ly93d3cub3JuZWsuY29tLnRyL2hhYmVyLzE&amp;ntb=1"><strong>Yeni</strong> teknik direkt&#246;r</a></h2><div class="b_caption"><p class="b_lineclamp2"><span class="news_dt">2 saat önce</span>&nbsp;&#0183; Kulüp açıkladı …<a class="b_algoReadMore" href="x">Devamını oku</a></p></div></li>""";
+        var r = Assert.Single(Sevil.Actions.Web.WebSearch.ParseBing(bing));
+        Assert.Equal("https://www.ornek.com.tr/haber/1", r.Url);
+        Assert.Equal("Yeni teknik direktör", r.Title);
+        Assert.Equal("2 saat önce · Kulüp açıkladı …", r.Snippet);
+    }
+
+    [Fact]
+    public void Relevant_PicksMatchingParagraphs_SkipsScriptsAndMenus()
+    {
+        var page = "<nav><p>Ana sayfa menü bağlantıları teknik direktör spor haberleri listesi burada duruyor</p></nav>" +
+                   "<p>Hava bugün güneşli olacak, meteoroloji uyardı ve hafta sonu yağmur beklendiğini açıkladı.</p>" +
+                   "<p>Kulüp, yeni teknik direktörü Ahmet Yılmaz ile iki yıllık sözleşme imzaladığını duyurdu.</p>" +
+                   "<script>var p = '<p>teknik direktör teknik direktör</p>';</script>";
+        var text = Sevil.Actions.Web.WebSearch.Relevant(page, "takımın teknik direktörü kim", 500);
+        Assert.Contains("Ahmet Yılmaz", text);
+        Assert.DoesNotContain("meteoroloji", text);
+        Assert.DoesNotContain("menü", text);
+    }
+}
