@@ -870,5 +870,205 @@
   {
     "text": "eskişehirde hava durumu",
     "intent": "weather"
+  },
+  {
+    "text": "galatasaray son dakika transfer gelismeleri ne durumda",
+    "intent": "news"
+  },
+  {
+    "text": "İzmir'de bugün neler olmuş bi bak",
+    "intent": "news"
+  },
+  {
+    "text": "elon musk hakkında yeni bi haber var mı",
+    "intent": "news"
+  },
+  {
+    "text": "apple yeni telefon cikardi mi son haberler ne",
+    "intent": "news"
+  },
+  {
+    "text": "fenerbahce maci sonrasi neler konusuluyo",
+    "intent": "news"
+  },
+  {
+    "text": "ekonomiyle ilgili güncel gelişmeleri özetler misin",
+    "intent": "news"
+  },
+  {
+    "text": "ankara metrosuyla ilgili bi son dakika var mi",
+    "intent": "news"
+  },
+  {
+    "text": "togg hakkındaki en yeni haberleri getir",
+    "intent": "news"
+  },
+  {
+    "text": "dün geceki depremle ilgili yeni bilgi var mı",
+    "intent": "news"
+  },
+  {
+    "text": "arda güler ispanya'da naptı bugünkü haberlere bakalım",
+    "intent": "news"
+  },
+  {
+    "text": "borsa istanbul bugun nasil kapandi haberlerde ne diyo",
+    "intent": "news"
+  },
+  {
+    "text": "besiktas yonetimi hakkinda cikan son dedikodular ne",
+    "intent": "news"
+  },
+  {
+    "text": "türkiye'de akaryakıt fiyatlarına zam haberi geldi mi",
+    "intent": "news"
+  },
+  {
+    "text": "samsung'un yeni yapay zeka duyurusuyla ilgili haberler neler",
+    "intent": "news"
+  },
+  {
+    "text": "trabzonspor teknik direktörü ne açıklamış",
+    "intent": "news"
+  },
+  {
+    "text": "istanbul trafigiyle ilgili son durum haberleri var mi",
+    "intent": "news"
+  },
+  {
+    "text": "nasa uzay gorevi hakkinda bugun ne yayinlandi",
+    "intent": "news"
+  },
+  {
+    "text": "seçim anketleri hakkında güncel haberleri okusana",
+    "intent": "news"
+  },
+  {
+    "text": "nvidia hissesi ve sirket haberleri ne alemde",
+    "intent": "news"
+  },
+  {
+    "text": "antalya'daki yangınla ilgili son gelişme nedir",
+    "intent": "news"
+  },
+  {
+    "text": "merkez bankasi faiz karari haberlerini goster",
+    "intent": "news"
+  },
+  {
+    "text": "kenan yıldız hakkında italyada ne yazmışlar",
+    "intent": "news"
+  },
+  {
+    "text": "netflix yeni zam yaptı mı gündemde ne var",
+    "intent": "news"
+  },
+  {
+    "text": "avrupa ligi kura çekimi haberlerine göz atalım",
+    "intent": "news"
+  },
+  {
+    "text": "bursadaki sel felaketiyle ilgili son durum neymis",
+    "intent": "news"
+  },
+  {
+    "text": "dünyanın en derin okyanus çukuru hangisi",
+    "intent": "none"
+  },
+  {
+    "text": "fotosentez tam olarak nasil gerceklesiyo",
+    "intent": "none"
+  },
+  {
+    "text": "bugün canım çok sıkıldı ya ne yapsam",
+    "intent": "none"
+  },
+  {
+    "text": "osmanlı devleti kaç yılında kuruldu",
+    "intent": "none"
+  },
+  {
+    "text": "kahve neden uykuyu kaçırır",
+    "intent": "none"
+  },
+  {
+    "text": "selam nasilsin keyifler yerinde mi",
+    "intent": "none"
+  },
+  {
+    "text": "bir kilometrede kaç metre var",
+    "intent": "none"
+  },
+  {
+    "text": "kediler neden mırlar biliyo musun",
+    "intent": "none"
+  },
+  {
+    "text": "eyfel kulesi hangi sehirde bulunuyo",
+    "intent": "none"
+  },
+  {
+    "text": "bana kisa bi fikra anlatsana",
+    "intent": "none"
+  },
+  {
+    "text": "suyun kaynama noktası deniz seviyesinde kaç derece",
+    "intent": "none"
+  },
+  {
+    "text": "çok yorgunum bütün gün bilgisayar başındaydım",
+    "intent": "none"
+  },
+  {
+    "text": "ay neden bazen gündüzleri de görünür",
+    "intent": "none"
+  },
+  {
+    "text": "türkiye'nin en uzun nehri hangisidir",
+    "intent": "none"
+  },
+  {
+    "text": "sen yapay zeka mısın yoksa insan mısın",
+    "intent": "none"
+  },
+  {
+    "text": "insan vücudunda en büyük organ hangisi",
+    "intent": "none"
+  },
+  {
+    "text": "pisagor teoremi ne ise yarar kisaca soyle",
+    "intent": "none"
+  },
+  {
+    "text": "akşam yemeğe ne pişirsem kararsız kaldım",
+    "intent": "none"
+  },
+  {
+    "text": "ispanyolca merhaba nasıl denir",
+    "intent": "none"
+  },
+  {
+    "text": "dinozorlar nasıl yok olmuş",
+    "intent": "none"
+  },
+  {
+    "text": "tesekkur ederim cok yardimci oldun",
+    "intent": "none"
+  },
+  {
+    "text": "güneş sistemindeki en büyük gezegen hangisi",
+    "intent": "none"
+  },
+  {
+    "text": "biraz sohbet edelim mi sıkıldım",
+    "intent": "none"
+  },
+  {
+    "text": "mona lisa tablosunu kim yapmıştır",
+    "intent": "none"
+  },
+  {
+    "text": "uykum gelmiyo ne önerirsin",
+    "intent": "none"
   }
 ]

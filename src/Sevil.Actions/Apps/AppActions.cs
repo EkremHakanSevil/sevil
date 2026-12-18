@@ -15,7 +15,8 @@ public sealed class OpenAppAction(Func<Task<AppCatalog>> catalog) : ISevilAction
         if (r.Remainder.Length == 0) return ActionResult.Fail("Hangi programı açayım?");
         var app = (await catalog()).Find(r.Remainder, a => a.AppId is not null);
         if (app is null) return ActionResult.Fail($"\"{r.Remainder}\" adında bir program bulamadım.");
-        Shell.Run("explorer.exe", @"shell:AppsFolder\" + app.AppId);
+        if (app.AppId!.Contains("://")) Shell.Open(app.AppId);   // steam://, com.epicgames.launcher://, http://
+        else Shell.Run("explorer.exe", @"shell:AppsFolder\" + app.AppId);
         return ActionResult.Done($"{app.Name} açılıyor.");
     }
 }

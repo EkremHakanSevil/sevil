@@ -78,3 +78,98 @@ public class WeatherTests
         Assert.Equal(expected, SlotExtractor.Remainder(text, def));
     }
 }
+
+public class LlmTextTests
+{
+    [Theory]
+    [InlineData("{\"intent\":\"weather\",\"arg\":\"dışarısı\"}", "")]
+    [InlineData("{\"intent\":\"weather\",\"arg\":\"İzmir\"}", "İzmir")]
+    public void Router_Parse_DropsNonPlaceWeatherArg(string json, string arg) =>
+        Assert.Equal(arg, Sevil.Actions.Llm.LlmRouter.Parse(json)?.Arg);
+
+    [Theory]
+    [InlineData("Bir. İki. Üç.", 2, "Bir. İki.")]
+    [InlineData("Ben S.E.V.I.L. Sana yardım ederim. Başka?", 1, "Ben S.E.V.I.L.")]
+    [InlineData("Ben S.E.V.I.L. Sana yardım ederim. Başka?", 2, "Ben S.E.V.I.L. Sana yardım ederim.")]
+    [InlineData("Uzunluğu 1.355 km. Bitti.", 1, "Uzunluğu 1.355 km.")]
+    [InlineData("Nokta yok", 2, "Nokta yok")]
+    [InlineData("A. Einstein fizikçidir. Bitti.", 1, "A. Einstein fizikçidir.")]
+    public void FirstSentences_KeepsAbbreviations(string text, int n, string expected) =>
+        Assert.Equal(expected, Sevil.Actions.Llm.LocalLlm.FirstSentences(text, n));
+
+    [Fact]
+    public void Clean_StripsMarkdownAndThink() =>
+        Assert.Equal("Einstein bir fizikçidir. Görelilik.",
+            Sevil.Actions.Llm.LocalLlm.Clean("<think>\n\n</think>\n**Einstein** bir fizikçidir.\n- Görelilik.<|im_end|>"));
+
+    [Theory]
+    [InlineData("{\"intent\":\"music.play\",\"arg\":\"drake\"}", "music.play", "drake")]
+    [InlineData("{\"intent\":\"uydurma\",\"arg\":\"\"}", null, null)]
+    [InlineData("bozuk", null, null)]
+    public void Router_Parse(string json, string? intent, string? arg)
+    {
+        var r = Sevil.Actions.Llm.LlmRouter.Parse(json);
+        Assert.Equal(intent, r?.Intent);
+        Assert.Equal(arg, r?.Arg);
+    }
+
+    [Theory]
+    [InlineData("einstein", "Albert Einstein", true)]
+    [InlineData("galatasaray", "Galatasaray SK", true)]
+    [InlineData("türkiyenin en uzun nehri", "Kızılırmak Kızılırmak, Türkiye'nin en uzun nehridir.", true)]
+    [InlineData("osmanlı devleti", "Mozart Avusturyalı besteci.", false)]
+    [InlineData("türkiyenin uzun nehri", "Türkiye Türkiye, Anadolu ve Trakya'da bir ülkedir.", false)]
+    public void Wiki_Related(string topic, string title, bool expected) =>
+        Assert.Equal(expected, Sevil.Actions.Web.AnswerAction.Related(topic, title));
+}
+
+public class GameTests
+{
+    [Fact]
+    public void ParseAcf_ReadsNameAndId()
+    {
+        var g = Sevil.Actions.Apps.GameLibraries.ParseAcf("\"AppState\"\n{\n\t\"appid\"\t\t\"4080220\"\n\t\"name\"\t\t\"EA SPORTS FC™ 27\"\n}");
+        Assert.Equal("EA SPORTS FC™ 27", g?.Name);
+        Assert.Equal("steam://rungameid/4080220", g?.AppId);
+        Assert.Null(Sevil.Actions.Apps.GameLibraries.ParseAcf("\"appid\" \"228980\"\n\"name\" \"Steamworks Common Redistributables\""));
+    }
+
+    [Theory]
+    [InlineData("fifa", "EA SPORTS FC™ 27")]
+    [InlineData("fıfa", "EA SPORTS FC™ 27")]
+    [InlineData("lol", "League of Legends")]
+    [InlineData("discord", "Discord")]
+    public void Find_KnowsGameNicknames(string query, string expected)
+    {
+        var catalog = new Sevil.Actions.Apps.AppCatalog([
+            new("EA SPORTS FC™ 27", "steam://rungameid/4080220", null), new("League of Legends", "x", null),
+            new("Discord", "y", null), new("EA", "z", null), new("Steam", "s", null)]);
+        Assert.Equal(expected, catalog.Find(query)?.Name);
+    }
+}
+
+public class BluetoothTests
+{
+    static readonly Sevil.Actions.Platform.BtAudioDevice Pods = new("Ali’s AirPods", "Kulaklıklar (Ali’s AirPods Stereo)", false);
+    static readonly Sevil.Actions.Platform.BtAudioDevice Jbl = new("JBL Flip 6", "Hoparlör (JBL Flip 6)", true);
+
+    [Theory]
+    [InlineData("Kulaklıklar (Ali’s AirPods Stereo)", "Ali’s AirPods")]
+    [InlineData("Kulaklık (Ali’s AirPods Hands-Free AG Audio)", "Ali’s AirPods")]
+    [InlineData("Kulaklık (Ali’s AirPods - Find My Hands-Free AG Audio)", "Ali’s AirPods")]
+    public void DeviceName_StripsProfile(string endpoint, string expected) =>
+        Assert.Equal(expected, Sevil.Actions.Platform.BluetoothAudio.DeviceName(endpoint));
+
+    [Theory]
+    [InlineData("airpodsumu", "Ali’s AirPods")]
+    [InlineData("jbl", "JBL Flip 6")]
+    [InlineData("", "JBL Flip 6")]          // ad yoksa bağlı olan
+    [InlineData("kulaklığımı", "JBL Flip 6")]
+    [InlineData("sony", null)]
+    public void Pick_ByName(string said, string? expected) =>
+        Assert.Equal(expected, Sevil.Actions.Os.BluetoothAction.Pick([Pods, Jbl], said)?.Name);
+
+    [Fact]
+    public void Pick_SingleDevice_GenericWord() =>
+        Assert.Equal("Ali’s AirPods", Sevil.Actions.Os.BluetoothAction.Pick([Pods], "kulaklığı")?.Name);
+}

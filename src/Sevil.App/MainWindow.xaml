@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:Sevil.App"
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
-        Title="S.E.V.I.L" Width="420" Height="420"
+        Title="S.E.V.I.L" Width="480" Height="560"
         WindowStyle="None" AllowsTransparency="True" Background="{x:Null}"
         Topmost="True" ShowInTaskbar="False" ResizeMode="NoResize" ShowActivated="False">
     <!-- Pencere sağ üstte sabit durur; boş (şeffaf) kısmı tıklamayı alttaki pencereye geçirir. Baloncuk sağ üst köşeye yaslı. -->

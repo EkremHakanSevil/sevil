@@ -3,9 +3,10 @@ namespace Sevil.Actions;
 /// <summary>Anlaşılmış bir istek: hangi komut, kalan ad/metin kısmı ve özgün cümle.</summary>
 public sealed record ActionRequest(string Text, string Intent, string Remainder);
 
-public sealed record ActionResult(bool Ok, string Message)
+/// <param name="Link">Varsa karta tıklayınca açılan adres (haber kaynakları, Vikipedi sayfası).</param>
+public sealed record ActionResult(bool Ok, string Message, string? Link = null)
 {
-    public static ActionResult Done(string message) => new(true, message);
+    public static ActionResult Done(string message, string? link = null) => new(true, message, link);
     public static ActionResult Fail(string message) => new(false, message);
 }
 

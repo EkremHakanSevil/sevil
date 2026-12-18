@@ -9,16 +9,24 @@ public partial class SevilLogo : UserControl
 {
     public SevilLogo() => InitializeComponent();
 
-    /// <summary>Düşünürken yaylar döner, dış halka ters yönde yavaşça döner.</summary>
+    /// <summary>Düşünürken iki yay çekirdeğin çevresinde döner, çekirdek hafifçe nabız atar.</summary>
     public void Spin(bool on)
     {
         if (!on)
         {
             ArcSpin.BeginAnimation(RotateTransform.AngleProperty, null);
-            OuterSpin.BeginAnimation(RotateTransform.AngleProperty, null);
+            CorePulse.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+            CorePulse.BeginAnimation(ScaleTransform.ScaleYProperty, null);
             return;
         }
-        ArcSpin.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(0, 360, TimeSpan.FromSeconds(1.1)) { RepeatBehavior = RepeatBehavior.Forever });
-        OuterSpin.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(0, -360, TimeSpan.FromSeconds(6)) { RepeatBehavior = RepeatBehavior.Forever });
+        ArcSpin.BeginAnimation(RotateTransform.AngleProperty,
+            new DoubleAnimation(0, 360, TimeSpan.FromSeconds(1.2)) { RepeatBehavior = RepeatBehavior.Forever });
+        var pulse = new DoubleAnimation(1, 0.8, TimeSpan.FromSeconds(0.6))
+        {
+            AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever,
+            EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
+        };
+        CorePulse.BeginAnimation(ScaleTransform.ScaleXProperty, pulse);
+        CorePulse.BeginAnimation(ScaleTransform.ScaleYProperty, pulse);
     }
 }

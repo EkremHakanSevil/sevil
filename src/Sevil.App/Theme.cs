@@ -23,12 +23,14 @@ public static class Theme
         if (IsDark)
         {
             Set("BubbleBg", "#F2262626"); Set("BubbleBorder", "#3DFFFFFF"); Set("TextMain", "#F2F2F2"); Set("TextSoft", "#A8A8A8");
+            Set("LogoArc", "#5DCAA5"); Set("LogoCore", "#9FE1CB");
             Set("Accent", "#5DCAA5"); Set("Danger", "#F09595"); Set("Warn", "#FAC775"); Set("Info", "#85B7EB");
             Set("ButtonBg", "#1FFFFFFF"); Set("ButtonHover", "#33FFFFFF"); Set("ButtonFocus", "#5DCAA5"); Set("Placeholder", "#7A7A7A");
         }
         else
         {
             Set("BubbleBg", "#FAFFFFFF"); Set("BubbleBorder", "#1F000000"); Set("TextMain", "#1F1F1F"); Set("TextSoft", "#5E5E5E");
+            Set("LogoArc", "#0F6E56"); Set("LogoCore", "#5DCAA5");
             Set("Accent", "#0F6E56"); Set("Danger", "#A32D2D"); Set("Warn", "#854F0B"); Set("Info", "#185FA5");
             Set("ButtonBg", "#0F000000"); Set("ButtonHover", "#1F000000"); Set("ButtonFocus", "#0F6E56"); Set("Placeholder", "#9A9A9A");
         }

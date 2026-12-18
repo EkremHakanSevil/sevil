@@ -13,6 +13,8 @@ public sealed record SevilSettings
     public bool SoundsEnabled { get; init; } = true;
     /// <summary>"system" (Windows'u izler), "light" ya da "dark".</summary>
     public string Theme { get; init; } = "system";
+    /// <summary>Bilgisayarda çalışan dil modeli (genel sorular, haber özeti, anlaşılmayan cümleler).</summary>
+    public bool LlmEnabled { get; init; } = true;
     public bool StartWithWindows { get; init; }
     /// <summary>Hava durumu için elle yazılan konum ("Gölbaşı, Ankara"); boşsa bilgisayarın konumu kullanılır.</summary>
     public string Location { get; init; } = "";
