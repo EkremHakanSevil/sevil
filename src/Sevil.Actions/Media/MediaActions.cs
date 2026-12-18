@@ -4,7 +4,7 @@ using Sevil.Core.Slots;
 
 namespace Sevil.Actions.Media;
 
-public sealed class PlayMusicAction(Func<Task<AppCatalog>> catalog) : ISevilAction
+public sealed class PlayMusicAction(Func<Task<AppCatalog>> catalog, SongResolver? resolver = null) : ISevilAction
 {
     public string Intent => "music.play";
     public bool NeedsConfirmation => false;
@@ -17,15 +17,28 @@ public sealed class PlayMusicAction(Func<Task<AppCatalog>> catalog) : ISevilActi
             if (hasSpotify) { Shell.Open("spotify:"); await Task.Delay(1500, ct); Native.PressKey(Native.VK_MEDIA_PLAY_PAUSE); }
             return ActionResult.Done("Müzik çalınıyor.");
         }
+        // "futurela drakenin bir feati vardı" gibi tarifler önce gerçek bir şarkıya çevrilir.
+        var search = r.Remainder;
+        ResolvedSong? song = null;
+        if (resolver is not null && SongResolver.NeedsResolving(search))
+        {
+            song = await resolver.ResolveAsync(search, ct);
+            if (song is not null) search = song.SearchText;
+        }
+
         if (!hasSpotify)
         {
-            Shell.Open("https://open.spotify.com/search/" + Uri.EscapeDataString(r.Remainder));
-            return ActionResult.Done($"Spotify yüklü değil; web'de aranıyor: {r.Remainder}");
+            Shell.Open("https://open.spotify.com/search/" + Uri.EscapeDataString(search));
+            return ActionResult.Done($"Spotify yüklü değil; web'de aranıyor: {search}");
         }
-        var played = await SpotifyPlayer.SearchAndPlayAsync(r.Remainder, ct);
+        var played = await SpotifyPlayer.SearchAndPlayAsync(search, ct);
+        // Tarife uyan başka şarkılar da varsa söylenir (çalan hariç): "hangisiydi" sorusuna cevap.
+        var rest = song is null || played is null ? [] : new[] { song.Track }.Concat(song.Others).OfType<Track>()
+            .Select(t => t.BareName).Where(n => !played.Contains(n, StringComparison.OrdinalIgnoreCase)).Distinct().Take(2).ToList();
+        var others = rest.Count > 0 ? $"\nUyan diğer şarkılar: {string.Join(", ", rest)}" : "";
         return played is null
-            ? ActionResult.Done($"Spotify'da aradım ama çalamadım: {r.Remainder}")
-            : ActionResult.Done($"{played} çalınıyor.");
+            ? ActionResult.Done($"Spotify'da aradım ama çalamadım: {search}")
+            : ActionResult.Done($"{played} çalınıyor.{others}");
     }
 }
 

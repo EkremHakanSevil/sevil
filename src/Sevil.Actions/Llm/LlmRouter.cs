@@ -14,7 +14,7 @@ public sealed class LlmRouter(LocalLlm llm)
     /// <summary>Dil modelinin seçebileceği işler. "answer": komut değil, bilgi ya da sohbet.</summary>
     public static readonly (string Id, string Help)[] Commands =
     [
-        ("music.play", "Spotify'da şarkı/sanatçı çal. arg: Spotify'da aranacak metin (sanatçı ve şarkı adı, gereksiz kelimeler olmadan)"),
+        ("music.play", "Spotify'da şarkı/sanatçı çal (bir şarkıyı tarif etmek, 'feat', 'düet', 'ortak şarkısı vardı onu' demek de çal isteğidir). arg: Spotify'da aranacak metin (sanatçı ve şarkı adı, gereksiz kelimeler olmadan)"),
         ("app.open", "bilgisayardaki bir programı ya da oyunu aç. arg: programın bilinen adı (ör. discord, fifa, chrome)"),
         ("app.close", "açık bir programı kapat. arg: program adı"),
         ("app.uninstall", "programı bilgisayardan kaldır. arg: program adı"),
@@ -52,6 +52,7 @@ public sealed class LlmRouter(LocalLlm llm)
         "akşama ne yesem -> {\"intent\":\"answer\",\"arg\":\"\"}\n" +
         "kek tarifi bulur musun -> {\"intent\":\"web.search\",\"arg\":\"kek tarifi\"}\n" +
         "müslüm gürses açar mısın -> {\"intent\":\"music.play\",\"arg\":\"müslüm gürses\"}\n" +
+        "weeknd ile daft punkın bir feati vardı onu -> {\"intent\":\"music.play\",\"arg\":\"weeknd daft punk feat\"}\n" +
         "şunu bi durdur -> {\"intent\":\"media.pause\",\"arg\":\"\"}\n" +
         "galatasaray başkanı ne demiş -> {\"intent\":\"news\",\"arg\":\"galatasaray başkanı\"}\n" +
         "kulaklığımı bilgisayara bağla -> {\"intent\":\"bluetooth.connect\",\"arg\":\"\"}\n" +

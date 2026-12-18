@@ -323,7 +323,9 @@ public partial class MainWindow : Window
         try { route = await _host.LlmRouter.RouteAsync(text); }
         catch { return null; }
         if (route is null) return null;
-        return await Run(new Execute(text, route.Intent, route.Arg, 1f));   // tehlikeli işler Run içinde yine onay ister
+        // Şarkı tarifinin tamamı şarkı çözücüye gider ("bir feati vardı onu" bilgisi kaybolmasın; çözücü sanatçıları kendisi çıkarıp katalogda arar).
+        var arg = route.Intent == "music.play" && route.Arg.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length > 1 ? text : route.Arg;
+        return await Run(new Execute(text, route.Intent, arg, 1f));   // tehlikeli işler Run içinde yine onay ister
     }
 
     async Task<ActionResult?> Run(Execute e)

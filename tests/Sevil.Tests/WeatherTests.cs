@@ -173,3 +173,50 @@ public class BluetoothTests
     public void Pick_SingleDevice_GenericWord() =>
         Assert.Equal("Ali’s AirPods", Sevil.Actions.Os.BluetoothAction.Pick([Pods], "kulaklığı")?.Name);
 }
+
+public class SongResolverTests
+{
+    static readonly Sevil.Actions.Media.Track[] Catalog =
+    [
+        new("Future", "Life Is Good (feat. Drake)"),
+        new("Future", "WAIT FOR U (feat. Drake & Tems)"),
+        new("Drake & Future", "Jumpman"),
+        new("Rihanna", "Work (feat. Drake)"),
+        new("Drake", "God's Plan"),
+        new("Red Velvet", "Future"),
+    ];
+
+    [Theory]
+    [InlineData("abi futurela drakenin bir feati vardı onu", true)]
+    [InlineData("future drake ortak bi şarkısı vardı onu aç hele", true)]
+    [InlineData("gods plan", false)]
+    [InlineData("tarkan kuzu kuzu", false)]
+    public void NeedsResolving(string query, bool expected) =>
+        Assert.Equal(expected, Sevil.Actions.Media.SongResolver.NeedsResolving(query));
+
+    [Fact]
+    public void Pick_BothArtistsMustBeCredited_TitleInNameDoesNotCount()
+    {
+        var picked = Sevil.Actions.Media.SongResolver.Pick(Catalog, new(["Future", "Drake"], ""));
+        Assert.Equal(["Life Is Good", "WAIT FOR U", "Jumpman"], picked.Select(t => t.BareName));
+    }
+
+    [Fact]
+    public void Pick_GivenTitleComesFirst()
+    {
+        var picked = Sevil.Actions.Media.SongResolver.Pick(Catalog, new(["Drake"], "Jumpman"));
+        Assert.Equal("Jumpman", picked[0].BareName);
+    }
+
+    [Fact]
+    public void Parse_ReadsArtistsAndTitle()
+    {
+        var q = Sevil.Actions.Media.SongResolver.Parse("{\"artists\":[\"Future\",\"Drake\"],\"title\":\"\"}");
+        Assert.Equal(["Future", "Drake"], q!.Artists);
+        Assert.Null(Sevil.Actions.Media.SongResolver.Parse("{\"artists\":[],\"title\":\"\"}"));
+    }
+
+    [Fact]
+    public void StripHints_DropsDescriptionWords() =>
+        Assert.Equal("futurela drakenin", Sevil.Actions.Media.SongResolver.StripHints("abi futurela drakenin bir feati vardı onu"));
+}

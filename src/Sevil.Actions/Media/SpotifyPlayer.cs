@@ -22,16 +22,28 @@ public static partial class SpotifyPlayer
     /// <summary>Çalan şarkı ("Drake - God's Plan"); çalamadıysa null.</summary>
     public static Task<string?> SearchAndPlayAsync(string query, CancellationToken ct) => Task.Run(async () =>
     {
-        var window = await EnsureRunningAsync(ct);
+        var (window, wasHidden) = await EnsureRunningAsync(ct);
         if (window == 0) return null;
+        if (wasHidden) await Task.Delay(400, ct);   // tepsiden yeni çıkan pencere arayüzünü güncellemeye başlasın
+        try { return await PlayAsync(window, query, ct); }
+        finally { if (wasHidden) Platform.Windows.Hide(window); }   // tepsideydi: oraya geri döner
+    }, ct);
+
+    static async Task<string?> PlayAsync(nint window, string query, CancellationToken ct)
+    {
         var root = AutomationElement.FromHandle(window);
 
         // İlk sorguda Chromium erişilebilirlik ağacını yeni kurar; kutu görünene kadar bekle.
         var box = await Poll(() => root.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.ComboBox)), 8000, ct);
         if (box is null || !box.TryGetCurrentPattern(ValuePattern.Pattern, out var vp)) return null;
-        ((ValuePattern)vp).SetValue(query);
-
-        var button = await Poll(() => FirstSuggestion(box, query), 8000, ct);
+        // Tepsiden yeni çıkmış pencerede ilk yazım bazen arama başlatmıyor: öneri gelmezse kutuyu temizleyip yeniden yaz.
+        AutomationElement? button = null;
+        for (var attempt = 0; attempt < 3 && button is null; attempt++)
+        {
+            if (attempt > 0) { ((ValuePattern)vp).SetValue(""); await Task.Delay(300, ct); }
+            ((ValuePattern)vp).SetValue(query);
+            button = await Poll(() => FirstSuggestion(box, query), attempt == 2 ? 4000 : 2500, ct);
+        }
         if (button is null) return null;
         var fallback = button.Current.Name[(button.Current.Name.IndexOf(':') + 1)..].Trim();
         var before = Title(window);
@@ -41,26 +53,46 @@ public static partial class SpotifyPlayer
         var title = await Poll(() => { var t = Title(window); return t is null || IdleTitles.Contains(t) || t == before ? null : t; }, 3000, ct);
         if (title is null && Title(window) is { } now && !IdleTitles.Contains(now) && now.EndsWith(fallback)) title = now;   // aynı şarkı tekrar
         return title ?? fallback;
-    }, ct);
-
-    /// <summary>Spotify açık değilse başlatır, pencereyi küçültür ve odağı geri verir.</summary>
-    static async Task<nint> EnsureRunningAsync(CancellationToken ct)
-    {
-        var window = Find();
-        if (window != 0) return window;
-        var before = Platform.Windows.Foreground();
-        Shell.Open("spotify:");
-        window = await Poll(() => Find() is var h && h != 0 ? (nint?)h : null, 15000, ct) ?? 0;
-        if (window == 0) return 0;
-        Platform.Windows.Minimize(window);
-        Platform.Windows.Activate(before);
-        return window;
     }
 
-    static nint Find() => Process.GetProcessesByName("Spotify").FirstOrDefault(p => p.MainWindowHandle != 0)?.MainWindowHandle ?? 0;
+    /// <summary>
+    /// Spotify penceresini öne getirmeden kullanılabilir hale getirir. Tepsiye gizlenmişse (kapat düğmesi tepsiye atıyorsa)
+    /// odak almadan simge durumunda gösterilir; hiç açık değilse --minimized ile başlatılır ve birkaç saniye öne çıkması engellenir.
+    /// </summary>
+    static async Task<(nint Window, bool WasHidden)> EnsureRunningAsync(CancellationToken ct)
+    {
+        var window = Find();
+        if (window != 0)
+        {
+            if (Platform.Windows.IsVisible(window)) return (window, false);
+            Platform.Windows.ShowMinimizedQuietly(window);
+            return (window, true);
+        }
+        var before = Platform.Windows.Foreground();
+        var exe = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Spotify", "Spotify.exe");
+        if (File.Exists(exe)) Process.Start(new ProcessStartInfo(exe, "--minimized") { UseShellExecute = false });
+        else Shell.Open("spotify:");   // Microsoft Store sürümü
+        window = await Poll(() => Find() is var h && h != 0 ? (nint?)h : null, 15000, ct) ?? 0;
+        if (window == 0) return (0, false);
+        // Açılırken pencere birkaç kez gösterilebiliyor: 5 sn boyunca öne çıkarsa geri indir, odağı kullanıcıya ver.
+        var guard = Stopwatch.StartNew();
+        while (guard.ElapsedMilliseconds < 5000)
+        {
+            if (Platform.Windows.IsVisible(window) && !Platform.Windows.IsMinimized(window))
+            {
+                Platform.Windows.ShowMinimizedQuietly(window);
+                if (Platform.Windows.Foreground() != before) Platform.Windows.Activate(before);
+            }
+            await Task.Delay(100, ct);
+        }
+        var hidden = !Platform.Windows.IsVisible(window);
+        if (hidden) Platform.Windows.ShowMinimizedQuietly(window);
+        return (window, hidden);
+    }
 
-    static string? Title(nint window) =>
-        Process.GetProcessesByName("Spotify").FirstOrDefault(p => p.MainWindowHandle == window)?.MainWindowTitle;
+    static nint Find() => Platform.Windows.FindProcessWindow("Spotify", "Chrome_WidgetWin_1");
+
+    static string? Title(nint window) => Platform.Windows.Title(window) is { Length: > 0 } t ? t : null;
 
     /// <summary>Arama kutusunun öneri listesindeki ilk çal düğmesi. Liste bu aramaya ait değilse (eski öneriler) null.</summary>
     static AutomationElement? FirstSuggestion(AutomationElement box, string query)
