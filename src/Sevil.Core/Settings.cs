@@ -10,7 +10,12 @@ public sealed record SevilSettings
     /// <summary>Bu ile ExecuteThreshold arasında seçenek sorulur; altında "bilmiyorum".</summary>
     public float AskThreshold { get; init; } = 0.30f;
     public double SoundVolume { get; init; } = 0.6;
+    public bool SoundsEnabled { get; init; } = true;
+    /// <summary>"system" (Windows'u izler), "light" ya da "dark".</summary>
+    public string Theme { get; init; } = "system";
     public bool StartWithWindows { get; init; }
+    /// <summary>Hava durumu için elle yazılan konum ("Gölbaşı, Ankara"); boşsa bilgisayarın konumu kullanılır.</summary>
+    public string Location { get; init; } = "";
     /// <summary>Takma adlar: "wp" → "whatsapp".</summary>
     public Dictionary<string, string> Aliases { get; init; } = [];
 }

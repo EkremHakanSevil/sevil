@@ -1,92 +1,222 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Shapes;
 using Sevil.Actions;
 using Sevil.Core;
+using Wpf.Ui.Controls;
+using Button = System.Windows.Controls.Button;
 
 namespace Sevil.App;
 
+public enum BubbleKind { Done, Error, Ask, Info }
+
+/// <summary>
+/// Sağ üstteki baloncuk. Haller: yazma (hap) → düşünme (logolu top + üç nokta) → sonuç/soru (kart). Geçişler animasyonlu.
+/// </summary>
 public partial class MainWindow : Window
 {
+    const double FullWidth = 360, PillHeight = 52, Ball = 52;
+    static readonly Duration Fast = TimeSpan.FromMilliseconds(160), Morph = TimeSpan.FromMilliseconds(280);
+    static readonly IEasingFunction EaseOut = new CubicEase { EasingMode = EasingMode.EaseOut };
+    static readonly IEasingFunction EaseInOut = new CubicEase { EasingMode = EasingMode.EaseInOut };
+
+    enum Mode { Hidden, Input, Thinking, Result }
+
     readonly SevilHost _host;
     readonly Sounds _sounds;
     TaskCompletionSource<string?>? _pendingChoice;   // seçenek ya da onay bekleniyor
     CancellationTokenSource? _autoHide;
+    int _hideMs;
+    Mode _mode = Mode.Hidden;
     bool _busy;
+    string? _intent;   // son yapılan işin türü (ikon için)
 
     public MainWindow(SevilHost host, Sounds sounds)
     {
         _host = host;
         _sounds = sounds;
         InitializeComponent();
+        // WPF UI tema değişince "ana pencere"nin arka planını boyar; baloncuk penceresi her zaman şeffaf kalmalı.
+        Theme.Changed += () => Background = null;
+        Background = null;
         Input.TextChanged += (_, _) => Placeholder.Visibility = Input.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-        Deactivated += (_, _) => { if (_pendingChoice is null && !_busy) HideBox(); };
-        PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { _pendingChoice?.TrySetResult(null); HideBox(); } };
+        Deactivated += (_, _) => { if (_mode == Mode.Input && !_busy && !DemoMode) HideBox(); };
+        PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { _pendingChoice?.TrySetResult(null); if (!_busy) HideBox(); } };
+        Card.MouseEnter += (_, _) => _autoHide?.Cancel();   // okurken kapanmasın
+        Card.MouseLeave += (_, _) => { if (_mode == Mode.Result && _pendingChoice is null && _hideMs > 0) ScheduleHide(2000); };
+        Card.MouseLeftButtonUp += (_, _) => { if (_mode == Mode.Result && _pendingChoice is null) HideBox(); };
     }
 
     public bool IsWaiting => _pendingChoice is not null;
+    public string ResponseText => ResultDetail.Visibility == Visibility.Visible ? $"{ResultTitle.Text} {ResultDetail.Text}" : ResultTitle.Text;
+    /// <summary>Test kipi: sorular otomatik "vazgeç" ile cevaplanır; soru anında bu eylem çağrılır (ekran görüntüsü için).</summary>
+    public Action<string>? AutoDecline { get; set; }
+    /// <summary>Ekran görüntüsü kipi: odak kaybolunca kutu kapanmaz.</summary>
+    public bool DemoMode { get; set; }
 
     public void Toggle()
     {
-        if (IsVisible && IsActive) HideBox();
-        else ShowBox();
+        if (_mode == Mode.Input && IsActive) HideBox();
+        else if (!_busy && _pendingChoice is null) ShowBox();
     }
 
-    public void ShowBox(string? message = null)
+    // ---------- Haller ----------
+
+    /// <summary>Yazma hali: sağ üstte küçük bir top belirir ve hap şekline açılır.</summary>
+    public void ShowBox()
     {
         _autoHide?.Cancel();
-        if (!IsVisible)
+        if (_mode != Mode.Input)
         {
             Input.Text = "";
-            ClearButtons();
-            SetResponse(message ?? ReadyText(), HudState.Idle);
-            Opacity = 0;
-            Show();
-            PlaceOnScreen();
-            BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(140)));
-            _sounds.Play("open");
+            Input.IsReadOnly = false;
+            Placeholder.Text = _host.Assistant is null ? "Hazırlanıyor…" : "Ne yapayım?";
+            var appearing = _mode == Mode.Hidden;
+            Layers(input: true);
+            EnsureShown();
+            Card.CornerRadius = new CornerRadius(PillHeight / 2);
+            if (appearing)
+            {
+                Card.BeginAnimation(WidthProperty, null);
+                Card.BeginAnimation(HeightProperty, null);
+                Card.Width = Ball;
+                Card.Height = PillHeight;
+                Enter();
+                _sounds.Play("open");
+            }
+            else Animate(Card, HeightProperty, PillHeight, Morph);
+            Animate(Card, WidthProperty, FullWidth, Morph, EaseOut);
+            _mode = Mode.Input;
         }
-        else if (message is not null) SetResponse(message, HudState.Idle);
         Activate();
         Input.Focus();
+        if (_host.StartupError is { } err) ShowResult(err, BubbleKind.Error);
     }
 
+    /// <summary>Çıkış: hafifçe yukarı kayıp kaybolur.</summary>
     public void HideBox()
     {
         _autoHide?.Cancel();
-        if (_busy) return;
+        if (_busy || _mode == Mode.Hidden) return;
         _pendingChoice = null;
-        Hide();
+        _mode = Mode.Hidden;
+        StopDots();
+        var fade = new DoubleAnimation(0, Fast) { EasingFunction = EaseInOut };
+        fade.Completed += (_, _) => { if (_mode == Mode.Hidden) Hide(); };
+        Card.BeginAnimation(OpacityProperty, fade);
+        CardShift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(-10, Fast) { EasingFunction = EaseInOut });
+        CardScale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.94, Fast));
+        CardScale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.94, Fast));
     }
 
-    /// <summary>Saat dolunca, S.E.V.I.L kapalı olsa da kutuyu açar.</summary>
+    /// <summary>Düşünme hali: hap küçülüp logolu bir topa dönüşür, sağ altında üç nokta oynar.</summary>
+    void ShowThinking()
+    {
+        _autoHide?.Cancel();
+        var appearing = _mode == Mode.Hidden;   // kutu kapanmışken de (ör. test kipi) top olarak belirir
+        _mode = Mode.Thinking;
+        if (appearing)
+        {
+            Card.BeginAnimation(WidthProperty, null);
+            Card.BeginAnimation(HeightProperty, null);
+            Card.Width = Ball;
+            Card.Height = Ball;
+            EnsureShown();
+            Enter();
+        }
+        Fade(InputLayer, false);
+        Fade(ResultLayer, false);
+        Fade(BallLayer, true, delayMs: 120);
+        BallLogo.Spin(true);
+        Card.CornerRadius = new CornerRadius(Ball / 2);
+        Animate(Card, WidthProperty, Ball, Morph, EaseInOut);
+        Animate(Card, HeightProperty, Ball, Morph, EaseInOut);
+        StartDots();
+    }
+
+    /// <summary>Sonuç hali: top sağ üstte kart olarak açılır. Soru yoksa bir süre sonra kendiliğinden kapanır.</summary>
+    void ShowResult(string message, BubbleKind kind, SymbolRegular? icon = null, IReadOnlyList<(string Id, string Label)>? buttons = null, int focusIndex = 0)
+    {
+        _autoHide?.Cancel();
+        var appearing = _mode == Mode.Hidden;
+        _mode = Mode.Result;
+        StopDots();
+        BallLogo.Spin(false);
+        if (appearing) { Card.BeginAnimation(WidthProperty, null); Card.BeginAnimation(HeightProperty, null); Card.Width = Ball; Card.Height = Ball; }
+        EnsureShown();
+        if (appearing) Enter();
+        var (title, detail) = Split(message);
+        ResultTitle.Text = title;
+        ResultDetail.Text = detail;
+        ResultDetail.Visibility = detail.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ResultIcon.Symbol = icon ?? kind switch
+        {
+            BubbleKind.Error => SymbolRegular.ErrorCircle24,
+            BubbleKind.Ask => SymbolRegular.QuestionCircle24,
+            BubbleKind.Info => SymbolRegular.Alert24,
+            _ => SymbolRegular.CheckmarkCircle24,
+        };
+        ResultIcon.SetResourceReference(ForegroundProperty, kind switch { BubbleKind.Error => "Danger", BubbleKind.Ask => "Warn", _ => "Accent" });
+
+        Buttons.Children.Clear();
+        Buttons.Visibility = buttons is null ? Visibility.Collapsed : Visibility.Visible;
+        var made = new List<Button>();
+        foreach (var (id, label) in buttons ?? [])
+        {
+            var b = new Button { Content = label, Style = (Style)FindResource("BubbleButton") };
+            b.Click += (_, _) => _pendingChoice?.TrySetResult(id);
+            Buttons.Children.Add(b);
+            made.Add(b);
+        }
+
+        ResultLayer.Visibility = Visibility.Visible;
+        ResultLayer.Measure(new Size(FullWidth - 2, double.PositiveInfinity));
+        var height = Math.Max(PillHeight, ResultLayer.DesiredSize.Height + 2);
+        Card.CornerRadius = new CornerRadius(height > PillHeight + 4 ? 18 : PillHeight / 2);
+        Fade(InputLayer, false);
+        Fade(BallLayer, false);
+        Fade(ResultLayer, true, delayMs: 90);
+        Animate(Card, WidthProperty, FullWidth, Morph, EaseOut);
+        Animate(Card, HeightProperty, height, Morph, EaseOut);
+
+        if (made.Count > 0)
+        {
+            Activate();
+            made[Math.Min(focusIndex, made.Count - 1)].Focus();   // onayda odak "Hayır"da: Enter'a basmak bir şey kaldırmaz
+            _hideMs = 0;
+        }
+        else
+        {
+            _hideMs = Math.Clamp(2800 + 45 * message.Length, 3500, 10000) + (kind == BubbleKind.Error ? 1500 : 0);
+            ScheduleHide(_hideMs);
+        }
+    }
+
+    /// <summary>Saat dolunca, S.E.V.I.L kapalıyken de kart olarak çıkar (odağı çalmaz).</summary>
     public void Notify(string message)
     {
-        ShowBox(message);
-        Ring.SetState(HudState.Asking);
+        if (_busy || _pendingChoice is not null) return;
+        ShowResult(message, BubbleKind.Info, SymbolRegular.Timer24);
         _sounds.Play("confirm");
     }
 
-    string ReadyText() =>
-        _host.StartupError ?? (_host.Assistant is null ? "Hazırlanıyor…" : "Dinliyorum. Ne yapayım?");
+    /// <summary>Kısa bilgi kartı (açılışta "Hazırım" gibi).</summary>
+    public void Toast(string message)
+    {
+        if (_mode != Mode.Hidden) return;
+        ShowResult(message, BubbleKind.Done);
+    }
 
     public void RefreshReady()
     {
-        if (IsVisible && !_busy && _pendingChoice is null) SetResponse(ReadyText(), _host.StartupError is null ? HudState.Idle : HudState.Error);
+        if (_mode == Mode.Input && !_busy) Placeholder.Text = "Ne yapayım?";
+        if (_host.StartupError is { } err && _mode != Mode.Hidden) ShowResult(err, BubbleKind.Error);
     }
 
-    void PlaceOnScreen()
-    {
-        UpdateLayout();
-        var area = SystemParameters.WorkArea;
-        Left = area.Left + (area.Width - ActualWidth) / 2;
-        Top = area.Bottom - ActualHeight - 70;
-    }
-
-    /// <summary>Test kipi: sorular otomatik "vazgeç" ile cevaplanır; soru anında bu eylem çağrılır (ekran görüntüsü için).</summary>
-    public Action<string>? AutoDecline { get; set; }
-    public string ResponseText => Response.Text;
+    // ---------- İstek ----------
 
     async void Input_KeyDown(object sender, KeyEventArgs e)
     {
@@ -97,13 +227,13 @@ public partial class MainWindow : Window
     public async Task SubmitAsync(string text)
     {
         if (text.Length == 0 || _busy) return;
-        Input.Text = text;
         var assistant = _host.Assistant;
-        if (assistant is null) { SetResponse(ReadyText(), HudState.Error); return; }
+        if (assistant is null) { ShowResult("Hâlâ hazırlanıyorum, birkaç saniye sonra tekrar dene.", BubbleKind.Info); return; }
 
         _busy = true;
+        _intent = null;
         Input.IsReadOnly = true;
-        SetResponse("…", HudState.Thinking);
+        ShowThinking();
         _sounds.Play("think");
         var results = new List<ActionResult>();
         try
@@ -123,15 +253,13 @@ public partial class MainWindow : Window
         finally
         {
             _busy = false;
-            Input.IsReadOnly = false;
         }
 
-        if (results.Count == 0) { SetResponse("Tamam, yapmıyorum.", HudState.Idle); ScheduleHide(1500); return; }
+        if (results.Count == 0) { ShowResult("Tamam, yapmıyorum.", BubbleKind.Info); return; }
         var ok = results.All(r => r.Ok);
-        SetResponse(string.Join("  ·  ", results.Select(r => r.Message)), ok ? HudState.Success : HudState.Error);
+        var message = string.Join("\n", results.Select(r => r.Message));
+        ShowResult(message, ok ? BubbleKind.Done : BubbleKind.Error, ok ? IconFor(_intent, message) : null);
         _sounds.Play(ok ? "success" : "error");
-        Input.SelectAll();
-        ScheduleHide(ok ? 1800 : 4500);
     }
 
     /// <summary>Bir kararı işler. null: kullanıcı vazgeçti.</summary>
@@ -143,16 +271,17 @@ public partial class MainWindow : Window
                 return await Run(e);
             case Choose c:
                 var options = c.Options.Select(o => (o.Intent, IntentLabels.For(o.Intent))).Append(("", "Hiçbiri")).ToList();
-                var picked = await Ask($"Emin olamadım: \"{c.Text}\" ile ne demek istedin?", options);
+                var picked = await Ask($"Emin olamadım. \"{c.Text}\" ile ne demek istedin?", options);
                 if (picked is null) return null;
                 if (picked.Length == 0)
                 {
                     assistant.MarkUnknown(c.Text);
-                    return ActionResult.Fail("Öğrenme listesine yazdım, bunu sonra öğreteceğiz.");
+                    return ActionResult.Fail("Öğrenme listesine yazdım. Bunu sonra öğreteceğiz.");
                 }
+                ShowThinking();
                 return await Run(assistant.Teach(c.Text, picked));   // cümle öğrenilir, model arka planda yeniden eğitilir
             case Unknown u:
-                return ActionResult.Fail($"\"{u.Text}\" isteğini henüz bilmiyorum. Öğrenme listesine yazdım.");
+                return ActionResult.Fail($"Bunu henüz bilmiyorum. \"{u.Text}\" isteğini öğrenme listesine yazdım.");
             default:
                 return ActionResult.Fail("Anlamadım.");
         }
@@ -170,30 +299,17 @@ public partial class MainWindow : Window
             var answer = await Ask(question, [("yes", "Evet"), ("no", "Hayır")], focusIndex: 1);
             if (answer != "yes") return null;
             confirmed = true;
+            ShowThinking();
         }
-        SetResponse("…", HudState.Thinking);
+        _intent ??= e.Intent;
         return await _host.Router.RunAsync(request, confirmed);
     }
 
     async Task<string?> Ask(string question, IReadOnlyList<(string Id, string Label)> options, int focusIndex = 0)
     {
-        _autoHide?.Cancel();
-        SetResponse(question, HudState.Asking);
-        _sounds.Play("confirm");
         _pendingChoice = new TaskCompletionSource<string?>();
-        ClearButtons();
-        Buttons.Visibility = Visibility.Visible;
-        var buttons = new List<Button>();
-        foreach (var (id, label) in options)
-        {
-            var b = new Button { Content = label, Style = (Style)FindResource("HudButton"), Margin = new Thickness(0, 0, 8, 6) };
-            b.Click += (_, _) => _pendingChoice?.TrySetResult(id);
-            Buttons.Children.Add(b);
-            buttons.Add(b);
-        }
-        PlaceOnScreen();
-        Activate();
-        buttons[Math.Min(focusIndex, buttons.Count - 1)].Focus();   // onayda odak "Hayır"da: Enter'a basmak kaldırmaz
+        ShowResult(question, BubbleKind.Ask, buttons: options, focusIndex: focusIndex);
+        _sounds.Play("confirm");
         if (AutoDecline is { } decline)
         {
             await Task.Delay(700);
@@ -202,20 +318,125 @@ public partial class MainWindow : Window
         }
         var result = await _pendingChoice.Task;
         _pendingChoice = null;
-        ClearButtons();
+        Buttons.Children.Clear();
         return result;
     }
 
-    void ClearButtons()
+    // ---------- Yardımcılar ----------
+
+    /// <summary>İlk cümle başlık, kalanı açıklama: "Bugün Ankara: şu an 3°, açık." / "En yüksek 5°…".</summary>
+    static (string Title, string Detail) Split(string message)
     {
-        Buttons.Children.Clear();
-        Buttons.Visibility = Visibility.Collapsed;
+        var lines = message.Split('\n');
+        if (lines.Length > 1) return (lines[0], string.Join("\n", lines[1..]));
+        var cut = message.IndexOf(". ", StringComparison.Ordinal);
+        return cut > 0 && cut < message.Length - 2 ? (message[..(cut + 1)], message[(cut + 2)..]) : (message, "");
     }
 
-    void SetResponse(string text, HudState state)
+    static SymbolRegular IconFor(string? intent, string message) => intent switch
     {
-        Response.Text = text;
-        Ring.SetState(state);
+        "music.play" or "media.pause" or "media.next" or "media.previous" => SymbolRegular.MusicNote224,
+        "volume.up" or "volume.down" or "volume.set" => SymbolRegular.Speaker224,
+        "volume.mute" => SymbolRegular.SpeakerMute24,
+        "weather" => message.Contains("gök gürültülü") ? SymbolRegular.WeatherThunderstorm24
+            : System.Text.RegularExpressions.Regex.IsMatch(message, @"\bkar(lı)?\b") ? SymbolRegular.WeatherSnow24   // "Ankara" değil, "kar"
+            : message.Contains("yağmur") || message.Contains("sağanak") || message.Contains("çisel") ? SymbolRegular.WeatherRain24
+            : message.Contains("kapalı") || message.Contains("bulut") ? SymbolRegular.WeatherCloudy24
+            : message.Contains("açık") ? SymbolRegular.WeatherSunny24 : SymbolRegular.WeatherPartlyCloudyDay24,
+        "web.search" or "youtube.search" => SymbolRegular.Search24,
+        "site.open" => SymbolRegular.Globe24,
+        "app.open" or "app.close" => SymbolRegular.Apps24,
+        "app.uninstall" => SymbolRegular.Delete24,
+        "folder.open" => SymbolRegular.Folder24,
+        "screenshot" => SymbolRegular.Screenshot24,
+        "pc.lock" => SymbolRegular.LockClosed24,
+        "power.shutdown" or "power.restart" or "power.sleep" => SymbolRegular.Power24,
+        "time.now" => SymbolRegular.Clock24,
+        "timer.set" => SymbolRegular.Timer24,
+        _ => SymbolRegular.CheckmarkCircle24,
+    };
+
+    void EnsureShown()
+    {
+        if (IsVisible) return;
+        var area = SystemParameters.WorkArea;
+        Left = area.Right - Width;
+        Top = area.Top;
+        Show();
+    }
+
+    /// <summary>Giriş: sağ üstte büyüyerek ve hafif aşağı kayarak belirir.</summary>
+    void Enter()
+    {
+        Card.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, Fast));
+        CardShift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(-12, 0, Morph) { EasingFunction = EaseOut });
+        var pop = new DoubleAnimation(0.6, 1, Morph) { EasingFunction = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.35 } };
+        CardScale.BeginAnimation(ScaleTransform.ScaleXProperty, pop);
+        CardScale.BeginAnimation(ScaleTransform.ScaleYProperty, pop);
+    }
+
+    void Layers(bool input)
+    {
+        InputLayer.BeginAnimation(OpacityProperty, null);
+        InputLayer.Opacity = input ? 1 : 0;
+        InputLayer.Visibility = input ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var l in new UIElement[] { BallLayer, ResultLayer })
+        {
+            l.BeginAnimation(OpacityProperty, null);
+            l.Opacity = 0;
+            l.Visibility = Visibility.Collapsed;
+        }
+        BallLogo.Spin(false);
+        StopDots();
+    }
+
+    static void Animate(FrameworkElement e, DependencyProperty p, double to, Duration d, IEasingFunction? ease = null)
+    {
+        var from = (double)e.GetValue(p);
+        if (double.IsNaN(from)) from = p == WidthProperty ? e.ActualWidth : e.ActualHeight;
+        e.BeginAnimation(p, new DoubleAnimation(from, to, d) { EasingFunction = ease ?? EaseInOut, FillBehavior = FillBehavior.HoldEnd });
+    }
+
+    static void Fade(UIElement e, bool show, int delayMs = 0)
+    {
+        if (show) e.Visibility = Visibility.Visible;
+        var a = new DoubleAnimation(show ? 1 : 0, TimeSpan.FromMilliseconds(show ? 180 : 110)) { BeginTime = TimeSpan.FromMilliseconds(delayMs) };
+        if (!show) a.Completed += (_, _) => { if (e.Opacity == 0) e.Visibility = Visibility.Collapsed; };
+        e.BeginAnimation(OpacityProperty, a);
+    }
+
+    void StartDots()
+    {
+        Dots.Visibility = Visibility.Visible;
+        Dots.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(160)) { BeginTime = TimeSpan.FromMilliseconds(200) });
+        var i = 0;
+        foreach (var dot in new[] { Dot1, Dot2, Dot3 })
+        {
+            var start = TimeSpan.FromMilliseconds(150 * i++);
+            var bounce = new DoubleAnimationUsingKeyFrames { RepeatBehavior = RepeatBehavior.Forever, BeginTime = start, Duration = TimeSpan.FromMilliseconds(900) };
+            bounce.KeyFrames.Add(new EasingDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.Zero)));
+            bounce.KeyFrames.Add(new EasingDoubleKeyFrame(-3, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(220)), EaseOut));
+            bounce.KeyFrames.Add(new EasingDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(440)), EaseInOut));
+            ((TranslateTransform)dot.RenderTransform).BeginAnimation(TranslateTransform.YProperty, bounce);
+            dot.BeginAnimation(OpacityProperty, new DoubleAnimation(0.35, 1, TimeSpan.FromMilliseconds(450)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, BeginTime = start });
+        }
+    }
+
+    void StopDots()
+    {
+        if (Dots.Visibility != Visibility.Visible) return;
+        var a = new DoubleAnimation(0, TimeSpan.FromMilliseconds(100));
+        a.Completed += (_, _) =>
+        {
+            if (_mode == Mode.Thinking) return;
+            Dots.Visibility = Visibility.Collapsed;
+            foreach (var dot in new Ellipse[] { Dot1, Dot2, Dot3 })
+            {
+                ((TranslateTransform)dot.RenderTransform).BeginAnimation(TranslateTransform.YProperty, null);
+                dot.BeginAnimation(OpacityProperty, null);
+            }
+        };
+        Dots.BeginAnimation(OpacityProperty, a);
     }
 
     async void ScheduleHide(int ms)
@@ -225,23 +446,36 @@ public partial class MainWindow : Window
         try
         {
             await Task.Delay(ms, cts.Token);
-            if (!IsKeyboardFocusWithin || Input.SelectionLength == Input.Text.Length) HideBox();
+            if (_mode == Mode.Result && _pendingChoice is null && !Card.IsMouseOver) HideBox();
         }
         catch (TaskCanceledException) { }
     }
 
-    /// <summary>README görselleri için: kutuyu belli bir halde gösterir.</summary>
-    public void ShowDemo(string input, string response, HudState state, IReadOnlyList<string>? buttons = null)
+    // ---------- Ekran görüntüsü kipi (README) ----------
+
+    public void DemoInput(string text)
     {
-        if (!IsVisible) { Opacity = 1; Show(); }
-        Input.Text = input;
-        SetResponse(response, state);
-        ClearButtons();
-        if (buttons is not null)
-        {
-            Buttons.Visibility = Visibility.Visible;
-            foreach (var b in buttons) Buttons.Children.Add(new Button { Content = b, Style = (Style)FindResource("HudButton"), Margin = new Thickness(0, 0, 8, 6) });
-        }
-        PlaceOnScreen();
+        ShowBox();
+        Input.Text = text;
+        Input.CaretIndex = text.Length;
+    }
+
+    public void DemoType(char c) { Input.Text += c; Input.CaretIndex = Input.Text.Length; }
+
+    public void DemoThinking() => ShowThinking();
+
+    public void DemoResult(string message, BubbleKind kind, string? intent = null, IReadOnlyList<string>? buttons = null)
+    {
+        ShowResult(message, kind, intent is null ? null : IconFor(intent, message), buttons?.Select(b => (b, b)).ToList(), focusIndex: buttons?.Count == 2 ? 1 : 0);
+        _autoHide?.Cancel();
+    }
+
+    /// <summary>Baloncuğun pencere içindeki dikdörtgeni (gölge payıyla), ekran görüntüsünü kırpmak için.</summary>
+    public Rect CardBounds()
+    {
+        var right = Root.ActualWidth;
+        var w = FullWidth + 40;
+        var top = Card.Margin.Top - 16;
+        return new Rect(right - w, top, w, Math.Max(Card.ActualHeight + Card.Margin.Top, Dots.Margin.Top + 20) + 22 - top);
     }
 }

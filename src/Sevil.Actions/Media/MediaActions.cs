@@ -17,9 +17,15 @@ public sealed class PlayMusicAction(Func<Task<AppCatalog>> catalog) : ISevilActi
             if (hasSpotify) { Shell.Open("spotify:"); await Task.Delay(1500, ct); Native.PressKey(Native.VK_MEDIA_PLAY_PAUSE); }
             return ActionResult.Done("Müzik çalınıyor.");
         }
-        var q = Uri.EscapeDataString(r.Remainder);
-        Shell.Open(hasSpotify ? "spotify:search:" + q : "https://open.spotify.com/search/" + q);
-        return ActionResult.Done($"Spotify'da aranıyor: {r.Remainder}");
+        if (!hasSpotify)
+        {
+            Shell.Open("https://open.spotify.com/search/" + Uri.EscapeDataString(r.Remainder));
+            return ActionResult.Done($"Spotify yüklü değil; web'de aranıyor: {r.Remainder}");
+        }
+        var played = await SpotifyPlayer.SearchAndPlayAsync(r.Remainder, ct);
+        return played is null
+            ? ActionResult.Done($"Spotify'da aradım ama çalamadım: {r.Remainder}")
+            : ActionResult.Done($"{played} çalınıyor.");
     }
 }
 

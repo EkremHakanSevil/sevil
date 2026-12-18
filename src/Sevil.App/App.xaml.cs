@@ -23,25 +23,32 @@ public partial class App : Application
         if (!first) { Shutdown(); return; }
 
         _host = new SevilHost();
-        _sounds.Volume = _host.Settings.SoundVolume;
+        Theme.Apply(_host.Settings.Theme);
+        ApplySounds(_host.Settings);
         _window = new MainWindow(_host, _sounds);
+        MainWindow = null;   // baloncuk "ana pencere" sayılmasın: WPF UI ana pencerenin arka planını temayla boyuyor
+        Theme.Apply(_host.Settings.Theme);
         var hwnd = new WindowInteropHelper(_window).EnsureHandle();
         _hotkey = new HotkeyManager(hwnd);
         _hotkey.Pressed += () => _window.Toggle();
         _tray = new TrayIcon(_host.Settings.Hotkey, () => _window.ShowBox(), OpenSettings, OpenLearning, ExitApp);
         if (!_hotkey.Register(_host.Settings.Hotkey))
             _tray.Warn("Kısayol kullanılamadı", $"{_host.Settings.Hotkey} başka bir program tarafından kullanılıyor. Ayarlardan değiştir.");
-        _host.Timers.Elapsed += label => Dispatcher.Invoke(() => _window.Notify($"⏰ {label} doldu!"));
+        _host.Timers.Elapsed += label => Dispatcher.Invoke(() => _window.Notify($"{label} doldu."));
 
         var demoIndex = Array.IndexOf(e.Args, "--demo-states");
         if (demoIndex >= 0) { await RunDemo(e.Args.ElementAtOrDefault(demoIndex + 1) ?? "docs/ekran"); return; }
 
+        var animIndex = Array.IndexOf(e.Args, "--demo-anim");
+        if (animIndex >= 0) { await RunAnim(e.Args[animIndex + 1], e.Args.ElementAtOrDefault(animIndex + 2) ?? "dark"); return; }
+
         var sayIndex = Array.IndexOf(e.Args, "--say");
         if (sayIndex >= 0) { await RunSay(e.Args[sayIndex + 1], e.Args.ElementAtOrDefault(sayIndex + 2) ?? "say.png"); return; }
 
-        _window.ShowBox();
+        if (_host.Settings.StartWithWindows) Autostart.Apply(true);   // program klasörü değiştiyse başlangıç kaydını güncelle
         await _host.InitializeAsync();
         _window.RefreshReady();
+        if (_host.StartupError is null) _window.Toast($"S.E.V.I.L hazır. {_host.Settings.Hotkey} ile aç.");
         if (_host.StartupError is not null) _tray.Warn("S.E.V.I.L", _host.StartupError);
     }
 
@@ -51,12 +58,15 @@ public partial class App : Application
         var w = new SettingsWindow(_host.Settings);
         if (w.ShowDialog() != true) return;
         _host.SaveSettings(w.Result);
-        _sounds.Volume = w.Result.SoundVolume;
+        Theme.Apply(w.Result.Theme);
+        ApplySounds(w.Result);
         if (!_hotkey.Register(w.Result.Hotkey))
             _tray.Warn("Kısayol kullanılamadı", $"{w.Result.Hotkey} atanamadı; başka bir tuş dene.");
         _tray.SetHotkey(w.Result.Hotkey);
         Autostart.Apply(w.Result.StartWithWindows);
     }
+
+    void ApplySounds(Sevil.Core.SevilSettings s) => _sounds.Volume = s.SoundsEnabled ? s.SoundVolume : 0;
 
     void OpenLearning()
     {
@@ -79,26 +89,68 @@ public partial class App : Application
         base.OnExit(e);
     }
 
-    /// <summary>--demo-states klasör: kutunun hallerini PNG olarak kaydeder ve kapanır (README görselleri).</summary>
+    /// <summary>--demo-states klasör: baloncuğun hallerini açık ve koyu temada PNG olarak kaydeder ve kapanır (README görselleri).</summary>
     async Task RunDemo(string dir)
     {
         Directory.CreateDirectory(dir);
         var w = _window!;
-        var shots = new (string File, string Input, string Response, HudState State, string[]? Buttons)[]
+        w.DemoMode = true;
+        foreach (var theme in new[] { "light", "dark" })
         {
-            ("01_bos.png", "", "Dinliyorum. Ne yapayım?", HudState.Idle, null),
-            ("02_basari.png", "spotfydan tarkan çal", "Spotify'da aranıyor: tarkan", HudState.Success, null),
-            ("03_onay.png", "discordu kaldır", "Discord bilgisayardan kaldırılsın mı? Bu geri alınamaz.", HudState.Asking, ["Evet", "Hayır"]),
-            ("04_secenek.png", "şu oyunu ateşle", "Emin olamadım: \"şu oyunu ateşle\" ile ne demek istedin?", HudState.Asking, ["Program aç", "Site aç", "Spotify'da çal", "Hiçbiri"]),
-            ("05_cift.png", "vatsapı ac sonra sesi 30 yap", "WhatsApp açılıyor.  ·  Ses %30.", HudState.Success, null),
-            ("06_bilinmiyor.png", "bana pizza söyle", "\"bana pizza söyle\" isteğini henüz bilmiyorum. Öğrenme listesine yazdım.", HudState.Error, null),
-        };
-        foreach (var s in shots)
-        {
-            w.ShowDemo(s.Input, s.Response, s.State, s.Buttons);
+            Theme.Apply(theme);
+            var steps = new (string File, Action Show)[]
+            {
+                ("1_yaz", () => w.DemoInput("spotifydan gods plan başlat")),
+                ("2_dusun", () => w.DemoThinking()),
+                ("3_spotify", () => w.DemoResult("Drake - God's Plan çalınıyor.", BubbleKind.Done, "music.play")),
+                ("4_hava", () => w.DemoResult("Bugün Gölbaşı, Ankara: şu an 13°, parçalı bulutlu. En yüksek 15°, en düşük 6°. 18:00'den sonra yağmur bekleniyor (%70).", BubbleKind.Done, "weather")),
+                ("5_onay", () => w.DemoResult("Discord bilgisayardan kaldırılsın mı? Bu geri alınamaz.", BubbleKind.Ask, buttons: ["Evet", "Hayır"])),
+                ("6_secenek", () => w.DemoResult("Emin olamadım. \"şu oyunu ateşle\" ile ne demek istedin?", BubbleKind.Ask, buttons: ["Program aç", "Site aç", "Spotify'da çal", "Hiçbiri"])),
+            };
+            foreach (var (file, show) in steps)
+            {
+                show();
+                await Task.Delay(700);
+                Save(w, Path.Combine(dir, $"{file}_{(theme == "light" ? "acik" : "koyu")}.png"));
+            }
+            w.HideBox();
+            await Task.Delay(300);
+            var settings = new SettingsWindow(_host!.Settings);
+            settings.Show();
             await Task.Delay(900);
-            Save(w, Path.Combine(dir, s.File));
+            SaveWindow(settings, Path.Combine(dir, $"7_ayarlar_{(theme == "light" ? "acik" : "koyu")}.png"));
+            settings.Close();
         }
+        ExitApp();
+    }
+
+    /// <summary>--demo-anim klasör tema: aç → yaz → düşün → sonuç → kapan akışını ~30 kare/sn PNG kareleri olarak kaydeder (GIF için).</summary>
+    async Task RunAnim(string dir, string theme)
+    {
+        Directory.CreateDirectory(dir);
+        Theme.Apply(theme);
+        var w = _window!;
+        w.DemoMode = true;
+        var frame = 0;
+        async Task Record(int ms)
+        {
+            var sw = Stopwatch.StartNew();
+            while (sw.ElapsedMilliseconds < ms)
+            {
+                Save(w, Path.Combine(dir, $"f{frame++:0000}.png"), fixedHeight: 150);
+                await Task.Delay(30);
+            }
+        }
+        w.DemoInput("");
+        await Record(450);
+        foreach (var ch in "spotifydan gods plan başlat") { w.DemoType(ch); await Record(45); }
+        await Record(300);
+        w.DemoThinking();
+        await Record(1500);
+        w.DemoResult("Drake - God's Plan çalınıyor.", BubbleKind.Done, "music.play");
+        await Record(1300);
+        w.HideBox();
+        await Record(400);
         ExitApp();
     }
 
@@ -120,13 +172,44 @@ public partial class App : Application
         ExitApp();
     }
 
-    static void Save(Window w, string file)
+    static void SaveWindow(Window w, string file)
     {
         var root = (FrameworkElement)w.Content;
         var dpi = VisualTreeHelper.GetDpi(w);
-        var bmp = new RenderTargetBitmap((int)(root.ActualWidth * dpi.DpiScaleX * 1.0 + 32 * dpi.DpiScaleX), (int)(root.ActualHeight * dpi.DpiScaleY + 32 * dpi.DpiScaleY),
-            dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
-        bmp.Render(w);
+        var bmp = new RenderTargetBitmap((int)(root.ActualWidth * dpi.DpiScaleX), (int)(root.ActualHeight * dpi.DpiScaleY), dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen())
+        {
+            dc.DrawRectangle(Theme.IsDark ? new SolidColorBrush(Color.FromRgb(0x20, 0x20, 0x20)) : Brushes.WhiteSmoke, null, new Rect(0, 0, root.ActualWidth, root.ActualHeight));
+            dc.DrawRectangle(new VisualBrush(root), null, new Rect(0, 0, root.ActualWidth, root.ActualHeight));
+        }
+        bmp.Render(visual);
+        var enc = new PngBitmapEncoder();
+        enc.Frames.Add(BitmapFrame.Create(bmp));
+        using var f = File.Create(file);
+        enc.Save(f);
+    }
+
+    /// <summary>Baloncuğu kırpıp, temaya uygun düz bir masaüstü rengi üstünde PNG kaydeder.</summary>
+    static void Save(MainWindow w, string file, double? fixedHeight = null)
+    {
+        var root = (FrameworkElement)w.Content;
+        var dpi = VisualTreeHelper.GetDpi(w);
+        var full = new RenderTargetBitmap((int)(root.ActualWidth * dpi.DpiScaleX), (int)(root.ActualHeight * dpi.DpiScaleY), dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
+        full.Render(w);
+        var r = w.CardBounds();
+        if (fixedHeight is { } fh) r.Height = fh;
+        var crop = new Int32Rect((int)(r.X * dpi.DpiScaleX), (int)(r.Y * dpi.DpiScaleY),
+            (int)Math.Min(r.Width * dpi.DpiScaleX, full.PixelWidth - r.X * dpi.DpiScaleX), (int)Math.Min(r.Height * dpi.DpiScaleY, full.PixelHeight - r.Y * dpi.DpiScaleY));
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen())
+        {
+            var size = new Rect(0, 0, crop.Width / dpi.DpiScaleX, crop.Height / dpi.DpiScaleY);
+            dc.DrawRectangle(new SolidColorBrush(Theme.IsDark ? Color.FromRgb(0x1B, 0x1D, 0x22) : Color.FromRgb(0xE9, 0xEC, 0xF1)), null, size);
+            dc.DrawImage(new CroppedBitmap(full, crop), size);
+        }
+        var bmp = new RenderTargetBitmap(crop.Width, crop.Height, dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
+        bmp.Render(visual);
         var enc = new PngBitmapEncoder();
         enc.Frames.Add(BitmapFrame.Create(bmp));
         using var f = File.Create(file);

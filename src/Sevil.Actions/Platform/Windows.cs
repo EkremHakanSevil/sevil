@@ -35,7 +35,21 @@ public static partial class Windows
     }
 
     public static void Close(nint handle) => PostMessageW(handle, WM_CLOSE, 0, 0);
+    public static nint Foreground() => GetForegroundWindow();
+    public static void Minimize(nint handle) => ShowWindow(handle, 6);
+    public static void Activate(nint handle) { if (handle != 0) SetForegroundWindow(handle); }
     public static bool Exists(nint handle) => IsWindow(handle) && IsWindowVisible(handle);
+
+    [LibraryImport("user32.dll")]
+    private static partial nint GetForegroundWindow();
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetForegroundWindow(nint hwnd);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool ShowWindow(nint hwnd, int cmd);
 
     delegate bool EnumProc(nint hwnd, nint lParam);
 

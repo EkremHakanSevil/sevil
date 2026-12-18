@@ -1,0 +1,23 @@
+<UserControl x:Class="Sevil.App.SevilLogo"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Width="28" Height="28">
+    <!-- Simge (assets/icon.svg) ile aynı çizim: kesikli dış halka, iki yay, parlak çekirdek. -->
+    <Viewbox>
+        <Grid Width="200" Height="200">
+            <Ellipse x:Name="Outer" Width="184" Height="184" Stroke="{DynamicResource Accent}" StrokeThickness="12"
+                     StrokeDashArray="2.6 1.3" StrokeDashCap="Round" Opacity="0.75" RenderTransformOrigin="0.5,0.5">
+                <Ellipse.RenderTransform><RotateTransform x:Name="OuterSpin"/></Ellipse.RenderTransform>
+            </Ellipse>
+            <Grid RenderTransformOrigin="0.5,0.5">
+                <Grid.RenderTransform><RotateTransform x:Name="ArcSpin"/></Grid.RenderTransform>
+                <Path Stroke="{DynamicResource Accent}" StrokeThickness="16" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                      Data="M100,32 A68,68 0 0 1 168,100"/>
+                <Path Stroke="{DynamicResource Accent}" StrokeThickness="16" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                      Data="M100,168 A68,68 0 0 1 32,100"/>
+            </Grid>
+            <Ellipse Width="56" Height="56" Fill="{DynamicResource Accent}"/>
+            <Ellipse Width="26" Height="26" Fill="White" Opacity="0.85"/>
+        </Grid>
+    </Viewbox>
+</UserControl>

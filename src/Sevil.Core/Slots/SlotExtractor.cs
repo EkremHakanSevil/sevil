@@ -14,7 +14,11 @@ public static class SlotExtractor
     }.Select(TextNormalizer.Key).ToHashSet();
 
     /// <summary>Kalan metnin bir ad olduğu komutlar: son kelimedeki hâl eki atılır ("discordu" → "discord").</summary>
-    static readonly HashSet<string> NameIntents = ["app.open", "app.close", "app.uninstall", "site.open", "folder.open"];
+    static readonly HashSet<string> NameIntents = ["app.open", "app.close", "app.uninstall", "site.open", "folder.open", "weather"];
+
+    /// <summary>Kalan metnin serbest arama olduğu komutlar: komut/dolgu kelimeleri sadece baştan ve sondan atılır,
+    /// ortadakiler şarkı/arama adının parçasıdır ("duman bu akşam" → "bu" kalır).</summary>
+    static readonly HashSet<string> SearchIntents = ["music.play", "web.search", "youtube.search"];
 
     // Uzundan kısaya: önce "dan", sonra "a" denenir.
     static readonly string[] Suffixes =
@@ -24,7 +28,7 @@ public static class SlotExtractor
     public static string Remainder(string text, IntentDef intent)
     {
         var keywords = intent.Keywords.Select(TextNormalizer.Key).Where(k => k.Length > 0).ToHashSet();
-        var kept = new List<(string Word, bool HadApostrophe)>();
+        var words = new List<(string Word, bool HadApostrophe, bool Drop)>();
         foreach (var token in text.Split(' ', StringSplitOptions.RemoveEmptyEntries))
         {
             var cut = token.IndexOfAny(['\'', '’']);
@@ -32,10 +36,18 @@ public static class SlotExtractor
             foreach (var w in stem.Split(' ', StringSplitOptions.RemoveEmptyEntries))
             {
                 var key = TextNormalizer.Key(w);
-                if (Fillers.Contains(key) || keywords.Contains(key) || IsInflectionOf(key, keywords)) continue;
-                kept.Add((w, cut > 0));
+                words.Add((w, cut > 0, Fillers.Contains(key) || keywords.Contains(key) || IsInflectionOf(key, keywords)));
             }
         }
+        List<(string Word, bool HadApostrophe)> kept;
+        if (SearchIntents.Contains(intent.Id))
+        {
+            int start = 0, end = words.Count;
+            while (start < end && words[start].Drop) start++;
+            while (end > start && words[end - 1].Drop) end--;
+            kept = words.Skip(start).Take(end - start).Select(w => (w.Word, w.HadApostrophe)).ToList();
+        }
+        else kept = words.Where(w => !w.Drop).Select(w => (w.Word, w.HadApostrophe)).ToList();
         if (kept.Count == 0) return "";
         if (NameIntents.Contains(intent.Id) && !kept[^1].HadApostrophe)
             kept[^1] = (StripSuffix(kept[^1].Word), false);

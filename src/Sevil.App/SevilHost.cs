@@ -26,7 +26,7 @@ public sealed class SevilHost
     public SevilHost()
     {
         _catalog = AppCatalog.LoadAsync();
-        Router = new ActionRouter(ActionCatalog.Create(() => _catalog, Timers));
+        Router = new ActionRouter(ActionCatalog.Create(() => _catalog, Timers, () => Settings.Location));
     }
 
     /// <summary>Model yükleme ve eğitim; birkaç saniye sürer, arayüz bu sırada "Hazırlanıyor" der.</summary>
