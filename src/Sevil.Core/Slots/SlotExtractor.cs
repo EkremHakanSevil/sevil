@@ -44,7 +44,8 @@ public static class SlotExtractor
 
     /// <summary>"kaldırır", "açsana", "çalabilir" gibi komut kelimesinin çekimli halleri.</summary>
     static bool IsInflectionOf(string key, HashSet<string> keywords) =>
-        keywords.Any(k => k.Length >= 3 && key.Length > k.Length && key.Length - k.Length <= 5 && key.StartsWith(k));
+        keywords.Any(k => k.Length >= 3 && key.Length > k.Length && key.Length - k.Length <= 5 && key.StartsWith(k))
+        || keywords.Any(k => k.Length >= 6 && Math.Abs(k.Length - key.Length) <= 1 && FuzzyMatcher.Levenshtein(k, key) <= 1);   // "spotfydan" → "spotifydan"
 
     public static string StripSuffix(string word)
     {

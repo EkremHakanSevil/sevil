@@ -15,7 +15,9 @@
     "şarkısını",
     "şarkı",
     "şarkılarını",
-    "biraz"
+    "biraz",
+    "açar",
+    "açabilir"
   ],
   "examples": [
     "spotifyda sezen aksu cal",
@@ -61,6 +63,14 @@
     "Ezhel'den Felaket açar mısın?",
     "spotifyda piyano muzigi cal",
     "Coldplay çal",
-    "Ajda Pekkan açar mısın lütfen?"
+    "Ajda Pekkan açar mısın lütfen?",
+    "spotifyda duman çal",
+    "spotifydan bir şarkı aç",
+    "spotifyda rock müzik çal",
+    "spotifydan sezen aksu şarkısı açar mısın",
+    "spotifyda müslüm gürses dinlet",
+    "şarkı çal spotifydan",
+    "spotifyda çalma listemi aç",
+    "spotifyda lofi çal"
   ]
 }

@@ -27,13 +27,14 @@ public class SlotTests
     [InlineData("lütfen discordu kaldırır mısın", "app.uninstall", "discord")]
     [InlineData("spotifyda tarkan şımarık çal", "music.play", "tarkan şımarık")]
     [InlineData("googleda hava durumu ara", "web.search", "hava durumu")]
+    [InlineData("spotfydan tarkan çal", "music.play", "tarkan")]
     public void Remainder_StripsCommandWords(string text, string intent, string expected)
     {
         var keywords = intent switch
         {
             "app.open" => new[] { "aç", "açsana", "başlat" },
             "app.uninstall" => ["kaldır", "kaldırır", "sil"],
-            "music.play" => ["çal", "spotifyda", "spotify"],
+            "music.play" => ["çal", "spotifyda", "spotifydan", "spotify"],
             _ => ["ara", "googleda"],
         };
         Assert.Equal(expected, SlotExtractor.Remainder(text, Def(intent, keywords)));
