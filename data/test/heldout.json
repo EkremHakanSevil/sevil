@@ -1,0 +1,794 @@
+[
+ {
+  "text": "Discord'u aç",
+  "intent": "app.open"
+ },
+ {
+  "text": "WhatsApp'ı açar mısın?",
+  "intent": "app.open"
+ },
+ {
+  "text": "vs code baslat",
+  "intent": "app.open"
+ },
+ {
+  "text": "Steam'i açsana ya",
+  "intent": "app.open"
+ },
+ {
+  "text": "Chrome açabilir misin?",
+  "intent": "app.open"
+ },
+ {
+  "text": "Valorant'ı çalıştır",
+  "intent": "app.open"
+ },
+ {
+  "text": "spotfiy ac",
+  "intent": "app.open"
+ },
+ {
+  "text": "Hesap makinesini açar mısın lütfen?",
+  "intent": "app.open"
+ },
+ {
+  "text": "Not defterini aciver",
+  "intent": "app.open"
+ },
+ {
+  "text": "Chrome'u kapat",
+  "intent": "app.close"
+ },
+ {
+  "text": "Discord'u kapatır mısın?",
+  "intent": "app.close"
+ },
+ {
+  "text": "kapat şu valorantı be",
+  "intent": "app.close"
+ },
+ {
+  "text": "steami kpat",
+  "intent": "app.close"
+ },
+ {
+  "text": "WhatsApp'tan çık",
+  "intent": "app.close"
+ },
+ {
+  "text": "VS Code'u sonlandırır mısın?",
+  "intent": "app.close"
+ },
+ {
+  "text": "spotifyi kapatir misin",
+  "intent": "app.close"
+ },
+ {
+  "text": "Tarayıcıyı kapatabilir misin?",
+  "intent": "app.close"
+ },
+ {
+  "text": "obsyi kapa",
+  "intent": "app.close"
+ },
+ {
+  "text": "Valorant'ı bilgisayardan kaldır",
+  "intent": "app.uninstall"
+ },
+ {
+  "text": "Steam'i silebilir misin?",
+  "intent": "app.uninstall"
+ },
+ {
+  "text": "su gereksiz programi kaldir",
+  "intent": "app.uninstall"
+ },
+ {
+  "text": "Discord'u tamamen kaldırır mısın?",
+  "intent": "app.uninstall"
+ },
+ {
+  "text": "zoomu pcden kaldir",
+  "intent": "app.uninstall"
+ },
+ {
+  "text": "WinRAR'ı sistemden sil",
+  "intent": "app.uninstall"
+ },
+ {
+  "text": "skypei kaldirsana",
+  "intent": "app.uninstall"
+ },
+ {
+  "text": "Adobe Reader'ı kaldırabilir misin?",
+  "intent": "app.uninstall"
+ },
+ {
+  "text": "epic gamesi sıl",
+  "intent": "app.uninstall"
+ },
+ {
+  "text": "Spotify'dan Tarkan çal",
+  "intent": "music.play"
+ },
+ {
+  "text": "Sezen Aksu açar mısın?",
+  "intent": "music.play"
+ },
+ {
+  "text": "metallica cal",
+  "intent": "music.play"
+ },
+ {
+  "text": "Bana biraz Duman çalar mısın?",
+  "intent": "music.play"
+ },
+ {
+  "text": "spotifydan lo-fi calma listesi ac",
+  "intent": "music.play"
+ },
+ {
+  "text": "Barış Manço'dan Gülpembe çal",
+  "intent": "music.play"
+ },
+ {
+  "text": "hareketli bir sarki acsana",
+  "intent": "music.play"
+ },
+ {
+  "text": "Mabel Matiz çalabilir misin?",
+  "intent": "music.play"
+ },
+ {
+  "text": "daft punk calar misn",
+  "intent": "music.play"
+ },
+ {
+  "text": "Müziği durdur",
+  "intent": "media.pause"
+ },
+ {
+  "text": "Şarkıyı duraklatır mısın?",
+  "intent": "media.pause"
+ },
+ {
+  "text": "muzigi devam ettir",
+  "intent": "media.pause"
+ },
+ {
+  "text": "Kes şunu bi saniye",
+  "intent": "media.pause"
+ },
+ {
+  "text": "çalan parçayı durdurabilir misin?",
+  "intent": "media.pause"
+ },
+ {
+  "text": "oynatmaya devam et",
+  "intent": "media.pause"
+ },
+ {
+  "text": "duraklat sunu",
+  "intent": "media.pause"
+ },
+ {
+  "text": "Müziği açar mısın kaldığı yerden?",
+  "intent": "media.pause"
+ },
+ {
+  "text": "sarkiyi durdr",
+  "intent": "media.pause"
+ },
+ {
+  "text": "Sonraki şarkıya geç",
+  "intent": "media.next"
+ },
+ {
+  "text": "Bunu geçer misin?",
+  "intent": "media.next"
+ },
+ {
+  "text": "siradaki sarki",
+  "intent": "media.next"
+ },
+ {
+  "text": "Atla şu şarkıyı be",
+  "intent": "media.next"
+ },
+ {
+  "text": "Bir sonraki parçayı açar mısın?",
+  "intent": "media.next"
+ },
+ {
+  "text": "sonraki parcaya gec",
+  "intent": "media.next"
+ },
+ {
+  "text": "Değiştir bu şarkıyı",
+  "intent": "media.next"
+ },
+ {
+  "text": "Sıradakine geçebilir misin?",
+  "intent": "media.next"
+ },
+ {
+  "text": "diger sarkiya atla",
+  "intent": "media.next"
+ },
+ {
+  "text": "Önceki şarkıya dön",
+  "intent": "media.previous"
+ },
+ {
+  "text": "Bir önceki şarkıyı açar mısın?",
+  "intent": "media.previous"
+ },
+ {
+  "text": "onceki sarki",
+  "intent": "media.previous"
+ },
+ {
+  "text": "Geri al şu parçayı ya",
+  "intent": "media.previous"
+ },
+ {
+  "text": "Az önceki şarkıyı tekrar çalar mısın?",
+  "intent": "media.previous"
+ },
+ {
+  "text": "geriye don",
+  "intent": "media.previous"
+ },
+ {
+  "text": "Önceki parçaya geç",
+  "intent": "media.previous"
+ },
+ {
+  "text": "onceki sarkiya gecbilir misin",
+  "intent": "media.previous"
+ },
+ {
+  "text": "Baştaki şarkıya dönelim",
+  "intent": "media.previous"
+ },
+ {
+  "text": "Sesi aç",
+  "intent": "volume.up"
+ },
+ {
+  "text": "Sesi biraz yükseltir misin?",
+  "intent": "volume.up"
+ },
+ {
+  "text": "sesi arttir",
+  "intent": "volume.up"
+ },
+ {
+  "text": "Duyamıyorum, aç şunu biraz",
+  "intent": "volume.up"
+ },
+ {
+  "text": "Sesi daha fazla açabilir misin?",
+  "intent": "volume.up"
+ },
+ {
+  "text": "biraz daha yuksek ses",
+  "intent": "volume.up"
+ },
+ {
+  "text": "Sesi yukarı çek",
+  "intent": "volume.up"
+ },
+ {
+  "text": "sesi yukseltir misn",
+  "intent": "volume.up"
+ },
+ {
+  "text": "Kökleyelim biraz sesi",
+  "intent": "volume.up"
+ },
+ {
+  "text": "Sesi kıs",
+  "intent": "volume.down"
+ },
+ {
+  "text": "Sesi biraz azaltır mısın?",
+  "intent": "volume.down"
+ },
+ {
+  "text": "sesi kis biraz",
+  "intent": "volume.down"
+ },
+ {
+  "text": "Çok bağırıyor, kıs şunu be",
+  "intent": "volume.down"
+ },
+ {
+  "text": "Sesi düşürebilir misin?",
+  "intent": "volume.down"
+ },
+ {
+  "text": "asagi cek sesi",
+  "intent": "volume.down"
+ },
+ {
+  "text": "Biraz alçaltır mısın sesi?",
+  "intent": "volume.down"
+ },
+ {
+  "text": "sesi dusur",
+  "intent": "volume.down"
+ },
+ {
+  "text": "Kulağım patladı, sesi azalt",
+  "intent": "volume.down"
+ },
+ {
+  "text": "Sesi tamamen kapat",
+  "intent": "volume.mute"
+ },
+ {
+  "text": "Bilgisayarı sessize alır mısın?",
+  "intent": "volume.mute"
+ },
+ {
+  "text": "sesi kes",
+  "intent": "volume.mute"
+ },
+ {
+  "text": "Sustur şunu hemen",
+  "intent": "volume.mute"
+ },
+ {
+  "text": "Sesi komple kapatabilir misin?",
+  "intent": "volume.mute"
+ },
+ {
+  "text": "sessize al pcyi",
+  "intent": "volume.mute"
+ },
+ {
+  "text": "Hiç ses çıkmasın",
+  "intent": "volume.mute"
+ },
+ {
+  "text": "sesi mutele",
+  "intent": "volume.mute"
+ },
+ {
+  "text": "Tamamen sessiz moda alır mısın?",
+  "intent": "volume.mute"
+ },
+ {
+  "text": "Sesi yüzde 50 yap",
+  "intent": "volume.set"
+ },
+ {
+  "text": "Sesi 30'a ayarlar mısın?",
+  "intent": "volume.set"
+ },
+ {
+  "text": "sesi yuzde 80e getir",
+  "intent": "volume.set"
+ },
+ {
+  "text": "Ses seviyesini 25 yapabilir misin?",
+  "intent": "volume.set"
+ },
+ {
+  "text": "sesi 60 yap",
+  "intent": "volume.set"
+ },
+ {
+  "text": "Sesi yüzde 10'a düşür",
+  "intent": "volume.set"
+ },
+ {
+  "text": "ses sevyiesini 75e ayarla",
+  "intent": "volume.set"
+ },
+ {
+  "text": "Sesi 100 yapalım",
+  "intent": "volume.set"
+ },
+ {
+  "text": "sesi 45e sabitle",
+  "intent": "volume.set"
+ },
+ {
+  "text": "Google'da hava durumu ara",
+  "intent": "web.search"
+ },
+ {
+  "text": "İstanbul nüfusunu aratır mısın?",
+  "intent": "web.search"
+ },
+ {
+  "text": "googleda dolar kuru ara",
+  "intent": "web.search"
+ },
+ {
+  "text": "Python list comprehension nasıl yazılır ara",
+  "intent": "web.search"
+ },
+ {
+  "text": "En yakın eczane nerede bakar mısın?",
+  "intent": "web.search"
+ },
+ {
+  "text": "galatasaray mac sonucu arat",
+  "intent": "web.search"
+ },
+ {
+  "text": "Web'de React 19 yeniliklerini ara",
+  "intent": "web.search"
+ },
+ {
+  "text": "kahve makinesi fiyatlarini ara",
+  "intent": "web.search"
+ },
+ {
+  "text": "Bana menemen tarifi bulur musun?",
+  "intent": "web.search"
+ },
+ {
+  "text": "YouTube'da kedi videoları aç",
+  "intent": "youtube.search"
+ },
+ {
+  "text": "YouTube'dan Lo-fi müzik aratır mısın?",
+  "intent": "youtube.search"
+ },
+ {
+  "text": "youtubeda valorant montaj ara",
+  "intent": "youtube.search"
+ },
+ {
+  "text": "Barış Özcan son videosunu aç",
+  "intent": "youtube.search"
+ },
+ {
+  "text": "YouTube'da gitar dersi bulabilir misin?",
+  "intent": "youtube.search"
+ },
+ {
+  "text": "youtubedan komik videolar acsana",
+  "intent": "youtube.search"
+ },
+ {
+  "text": "JavaScript dersleri ara YouTube'da",
+  "intent": "youtube.search"
+ },
+ {
+  "text": "yutubda tarkan klibi ac",
+  "intent": "youtube.search"
+ },
+ {
+  "text": "Evrim Ağacı videolarını getirir misin?",
+  "intent": "youtube.search"
+ },
+ {
+  "text": "GitHub'ı aç",
+  "intent": "site.open"
+ },
+ {
+  "text": "Instagram'a girer misin?",
+  "intent": "site.open"
+ },
+ {
+  "text": "gmaili ac",
+  "intent": "site.open"
+ },
+ {
+  "text": "Twitter'ı açsana bi",
+  "intent": "site.open"
+ },
+ {
+  "text": "Netflix sayfasını açabilir misin?",
+  "intent": "site.open"
+ },
+ {
+  "text": "redditi ac",
+  "intent": "site.open"
+ },
+ {
+  "text": "ChatGPT'ye gir",
+  "intent": "site.open"
+ },
+ {
+  "text": "linkedin acar misin",
+  "intent": "site.open"
+ },
+ {
+  "text": "Trendyol'u açar mısın lütfen?",
+  "intent": "site.open"
+ },
+ {
+  "text": "İndirilenler klasörünü aç",
+  "intent": "folder.open"
+ },
+ {
+  "text": "Belgeler'i açar mısın?",
+  "intent": "folder.open"
+ },
+ {
+  "text": "masaustu klasorunu ac",
+  "intent": "folder.open"
+ },
+ {
+  "text": "Resimler klasörüne gir",
+  "intent": "folder.open"
+ },
+ {
+  "text": "Müzik klasörünü açabilir misin?",
+  "intent": "folder.open"
+ },
+ {
+  "text": "videolar klasorunu goster",
+  "intent": "folder.open"
+ },
+ {
+  "text": "İndirilenlere baksana bi",
+  "intent": "folder.open"
+ },
+ {
+  "text": "belgelerim klasorunu ac",
+  "intent": "folder.open"
+ },
+ {
+  "text": "Masaüstünü açar mısın?",
+  "intent": "folder.open"
+ },
+ {
+  "text": "Ekran görüntüsü al",
+  "intent": "screenshot"
+ },
+ {
+  "text": "Ekranın fotoğrafını çeker misin?",
+  "intent": "screenshot"
+ },
+ {
+  "text": "ekran goruntusu cek",
+  "intent": "screenshot"
+ },
+ {
+  "text": "Şu ekranı kaydet hemen",
+  "intent": "screenshot"
+ },
+ {
+  "text": "SS alabilir misin?",
+  "intent": "screenshot"
+ },
+ {
+  "text": "ekrani cek",
+  "intent": "screenshot"
+ },
+ {
+  "text": "Bir ekran görüntüsü alır mısın?",
+  "intent": "screenshot"
+ },
+ {
+  "text": "screenshot al",
+  "intent": "screenshot"
+ },
+ {
+  "text": "Görüntüyü yakala",
+  "intent": "screenshot"
+ },
+ {
+  "text": "Bilgisayarı kilitle",
+  "intent": "pc.lock"
+ },
+ {
+  "text": "Ekranı kilitler misin?",
+  "intent": "pc.lock"
+ },
+ {
+  "text": "pcyi kilitle",
+  "intent": "pc.lock"
+ },
+ {
+  "text": "Kilitle şu bilgisayarı kalkıyorum",
+  "intent": "pc.lock"
+ },
+ {
+  "text": "Oturumu kilitleyebilir misin?",
+  "intent": "pc.lock"
+ },
+ {
+  "text": "bilgisayari kitle",
+  "intent": "pc.lock"
+ },
+ {
+  "text": "Hemen ekranı kilitle",
+  "intent": "pc.lock"
+ },
+ {
+  "text": "pc kilitle",
+  "intent": "pc.lock"
+ },
+ {
+  "text": "Kilit ekranına geçer misin?",
+  "intent": "pc.lock"
+ },
+ {
+  "text": "Bilgisayarı kapat",
+  "intent": "power.shutdown"
+ },
+ {
+  "text": "Sistemi kapatır mısın?",
+  "intent": "power.shutdown"
+ },
+ {
+  "text": "pcyi kapat",
+  "intent": "power.shutdown"
+ },
+ {
+  "text": "Kapat şu bilgisayarı artık",
+  "intent": "power.shutdown"
+ },
+ {
+  "text": "Bilgisayarı tamamen kapatabilir misin?",
+  "intent": "power.shutdown"
+ },
+ {
+  "text": "bilgisayari kpaat",
+  "intent": "power.shutdown"
+ },
+ {
+  "text": "Gücü kes",
+  "intent": "power.shutdown"
+ },
+ {
+  "text": "sistemi sondur",
+  "intent": "power.shutdown"
+ },
+ {
+  "text": "Bilgisayarı kapatıp çıkalım",
+  "intent": "power.shutdown"
+ },
+ {
+  "text": "Bilgisayarı yeniden başlat",
+  "intent": "power.restart"
+ },
+ {
+  "text": "Sistemi restart atar mısın?",
+  "intent": "power.restart"
+ },
+ {
+  "text": "pcyi yeniden baslat",
+  "intent": "power.restart"
+ },
+ {
+  "text": "Şu bilgisayara bi reset at",
+  "intent": "power.restart"
+ },
+ {
+  "text": "Bilgisayarı yeniden başlatabilir misin?",
+  "intent": "power.restart"
+ },
+ {
+  "text": "yeniden baslat sunu",
+  "intent": "power.restart"
+ },
+ {
+  "text": "Kapatıp tekrar açar mısın?",
+  "intent": "power.restart"
+ },
+ {
+  "text": "restart at",
+  "intent": "power.restart"
+ },
+ {
+  "text": "Sistemi baştan başlat",
+  "intent": "power.restart"
+ },
+ {
+  "text": "Bilgisayarı uyku moduna al",
+  "intent": "power.sleep"
+ },
+ {
+  "text": "Uyutur musun bilgisayarı?",
+  "intent": "power.sleep"
+ },
+ {
+  "text": "uyku moduna gec",
+  "intent": "power.sleep"
+ },
+ {
+  "text": "Uyut şunu biraz dinlensin",
+  "intent": "power.sleep"
+ },
+ {
+  "text": "Sistemi uyku moduna alabilir misin?",
+  "intent": "power.sleep"
+ },
+ {
+  "text": "pcyi uyut",
+  "intent": "power.sleep"
+ },
+ {
+  "text": "Bilgisayarı uykuya geçir",
+  "intent": "power.sleep"
+ },
+ {
+  "text": "uykuya al",
+  "intent": "power.sleep"
+ },
+ {
+  "text": "Uyku modunu açar mısın?",
+  "intent": "power.sleep"
+ },
+ {
+  "text": "Saat kaç?",
+  "intent": "time.now"
+ },
+ {
+  "text": "Saati söyler misin?",
+  "intent": "time.now"
+ },
+ {
+  "text": "bugun gunlerden ne",
+  "intent": "time.now"
+ },
+ {
+  "text": "Tarih ne bugün?",
+  "intent": "time.now"
+ },
+ {
+  "text": "Şu an saat kaç acaba?",
+  "intent": "time.now"
+ },
+ {
+  "text": "saat kac oldu",
+  "intent": "time.now"
+ },
+ {
+  "text": "Bugünün tarihini söyleyebilir misin?",
+  "intent": "time.now"
+ },
+ {
+  "text": "saati ve tarihi soyle",
+  "intent": "time.now"
+ },
+ {
+  "text": "Ayın kaçındayız?",
+  "intent": "time.now"
+ },
+ {
+  "text": "10 dakikalık zamanlayıcı kur",
+  "intent": "timer.set"
+ },
+ {
+  "text": "5 dakika sonra bana hatırlatır mısın?",
+  "intent": "timer.set"
+ },
+ {
+  "text": "20 dk sayac baslat",
+  "intent": "timer.set"
+ },
+ {
+  "text": "1 saatlik alarm kur",
+  "intent": "timer.set"
+ },
+ {
+  "text": "30 saniye için zamanlayıcı ayarlayabilir misin?",
+  "intent": "timer.set"
+ },
+ {
+  "text": "15 dakika sonraya hatirlatici kur",
+  "intent": "timer.set"
+ },
+ {
+  "text": "Yarım saat sonra haber ver",
+  "intent": "timer.set"
+ },
+ {
+  "text": "3 dklik zamanlayici ac",
+  "intent": "timer.set"
+ },
+ {
+  "text": "45 dakika için sayaç kurar mısın?",
+  "intent": "timer.set"
+ }
+]
