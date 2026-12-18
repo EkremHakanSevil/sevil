@@ -74,6 +74,9 @@ public partial class MainWindow : Window
     }
 
     public bool IsWaiting => _pendingChoice is not null;
+    /// <summary>Son isteğin anlaşılan hali (devam sorusuysa yeniden yazılmış cümle); geliştirici kipi için.</summary>
+    public string? LastUnderstood { get; private set; }
+
     public string ResponseText => ResultDetail.Visibility == Visibility.Visible ? $"{ResultTitle.Text} {ResultDetail.Text}" : ResultTitle.Text;
     /// <summary>Test kipi: sorular otomatik "vazgeç" ile cevaplanır; soru anında bu eylem çağrılır (ekran görüntüsü için).</summary>
     public Action<string>? AutoDecline { get; set; }
@@ -303,6 +306,11 @@ public partial class MainWindow : Window
         var results = new List<ActionResult>();
         try
         {
+            // Öncekine bağlı kısa mesaj ("peki ya cuma?"): dil modeli tek başına anlaşılır bir isteğe çevirir.
+            var history = _host.Conversation.Recent(DateTime.Now);
+            if (history.Count > 0 && _host.FollowUps.IsAvailable && Sevil.Actions.Llm.FollowUpRewriter.LooksLikeFollowUp(text))
+                text = await _host.FollowUps.RewriteAsync(history, text);
+            LastUnderstood = text;
             var decisions = await Task.Run(() => assistant.Decide(text));
             foreach (var d in decisions)
             {
@@ -323,6 +331,7 @@ public partial class MainWindow : Window
         if (results.Count == 0) { ShowResult("Tamam, yapmıyorum.", BubbleKind.Info); return; }
         var ok = results.All(r => r.Ok);
         var message = string.Join("\n", results.Select(r => r.Message));
+        _host.Conversation.Add(new Sevil.Actions.Llm.Turn(text, _intent, message, DateTime.Now));
         ShowResult(message, ok ? BubbleKind.Done : BubbleKind.Error, ok ? IconFor(_intent, message) : null,
             link: results.Count == 1 ? results[0].Link : null);
         _sounds.Play(ok ? "success" : "error");

@@ -9,15 +9,60 @@ public static class WeatherFormatter
 {
     const int RainProbability = 50;
 
-    public static string Describe(Forecast f, string place, bool tomorrow)
+    static readonly System.Globalization.CultureInfo Tr = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+
+    // Uzun adlar önce: "cumartesi" "cuma" ile, "pazartesi" "pazar" ile başlıyor.
+    static readonly (string Key, DayOfWeek Day)[] Weekdays =
+    [
+        ("pazartesi", DayOfWeek.Monday), ("cumartesi", DayOfWeek.Saturday), ("sali", DayOfWeek.Tuesday), ("carsamba", DayOfWeek.Wednesday),
+        ("persembe", DayOfWeek.Thursday), ("cuma", DayOfWeek.Friday), ("pazar", DayOfWeek.Sunday),
+    ];
+
+    /// <summary>Metindeki gün: bugün 0, "yarın" 1, "öbür gün" 2, "3 gün sonra" 3, "cuma" gelecek cuma (bugün cumaysa 0).</summary>
+    public static int DayOffset(string text, DateTime now)
     {
-        var date = DateOnly.FromDateTime(f.Now).AddDays(tomorrow ? 1 : 0);
+        var words = Sevil.Core.Text.TextNormalizer.Key(text).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        for (var i = 0; i < words.Length; i++)
+        {
+            var w = words[i];
+            if (w.StartsWith("yarin")) return 1;
+            if ((w is "obur" or "ertesi" or "obir") && i + 1 < words.Length && words[i + 1].StartsWith("gun")) return 2;
+            if (int.TryParse(w, out var n) && i + 2 < words.Length && words[i + 1].StartsWith("gun") && words[i + 2].StartsWith("sonra")) return n;
+            foreach (var (key, day) in Weekdays)
+                if (w.StartsWith(key)) return ((int)day - (int)now.DayOfWeek + 7) % 7;
+        }
+        return 0;
+    }
+
+    /// <summary>Yer adından gün sözlerini atar: "cuma" şehir sanılmasın (Cumana!), "yarın izmir" → "izmir".</summary>
+    public static string StripDayWords(string place)
+    {
+        var words = place.Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
+        var keys = words.Select(w => Sevil.Core.Text.TextNormalizer.Key(w)).ToList();
+        var keep = new List<string>();
+        for (var i = 0; i < words.Count; i++)
+        {
+            var k = keys[i];
+            var isDay = k.StartsWith("yarin") || k.StartsWith("bugun") || k is "obur" or "ertesi" or "obir" || k.StartsWith("gun") || k.StartsWith("sonra")
+                || k.StartsWith("hafta") || int.TryParse(k, out _) || Weekdays.Any(d => k.StartsWith(d.Key));
+            if (!isDay) keep.Add(words[i]);
+        }
+        return string.Join(' ', keep);
+    }
+
+    public static string Describe(Forecast f, string place, bool tomorrow) => Describe(f, place, tomorrow ? 1 : 0);
+
+    public static string Describe(Forecast f, string place, int dayOffset)
+    {
+        var date = DateOnly.FromDateTime(f.Now).AddDays(dayOffset);
         var day = f.Days.FirstOrDefault(d => d.Date == date);
         if (day is null) return $"{place} için tahmin alınamadı.";
-        var hours = f.Hours.Where(h => DateOnly.FromDateTime(h.Time) == date && (tomorrow || h.Time.Hour >= f.Now.Hour)).ToList();
-        var rain = Precipitation(hours, f.Now, tomorrow);
-        return tomorrow
-            ? $"Yarın {place}: {T(day.Min)} ile {T(day.Max)} arası, {Sky(day.Code)}. {rain}"
+        var future = dayOffset > 0;
+        var hours = f.Hours.Where(h => DateOnly.FromDateTime(h.Time) == date && (future || h.Time.Hour >= f.Now.Hour)).ToList();
+        var rain = Precipitation(hours, f.Now, future);
+        var label = dayOffset == 1 ? "Yarın" : date.ToString("dddd (d MMMM)", Tr) is var s ? char.ToUpper(s[0], Tr) + s[1..] : "";
+        return future
+            ? $"{label} {place}: {T(day.Min)} ile {T(day.Max)} arası, {Sky(day.Code)}. {rain}"
             : $"Bugün {place}: şu an {T(f.CurrentTemp)}, {Sky(f.CurrentCode)}. En yüksek {T(day.Max)}, en düşük {T(day.Min)}. {rain}";
     }
 

@@ -89,6 +89,7 @@ public sealed class AnswerAction(LocalLlm llm) : ISevilAction
         var answer = await llm.ChatAsync(system, r.Text, maxTokens: 220, temperature: sources.Length == 0 ? 0.5f : 0.2f, ct: ct,
             onText: t => { if (firstToken == 0) firstToken = clock.ElapsedMilliseconds - genStart; r.Progress?.Report(t); }, maxSentences: sources.Length == 0 ? 3 : 2);
         LastSources = $"[model] ilk kelime {firstToken} ms, toplam {clock.ElapsedMilliseconds - genStart} ms, kaynak {sources.Length} harf\n" + LastSources;   // fazlası çoğu zaman uydurma ayrıntı
+        answer = DropSourceTalk(answer);
         if (answer.Length == 0) return ActionResult.Fail("Buna bir cevap bulamadım.");
         if (sources.Length == 0) return ActionResult.Done(answer);
 
@@ -96,6 +97,14 @@ public sealed class AnswerAction(LocalLlm llm) : ISevilAction
         if (names.Count == 0) names = web.Take(2).Select(w => w.Site).ToList();
         var link = read.Count > 0 || wiki is null ? WebSearch.PageUrl(r.Text) : wiki.Url;   // web kullanıldıysa tıklayınca arama sonuçları açılır
         return ActionResult.Done($"{answer}\nKaynak: {string.Join(", ", names)} · tıkla, aç", link);
+    }
+
+    /// <summary>"Bu bilgi çeşitli kaynaklarda doğrulanmıştır" gibi kaynak hakkında konuşan cümleleri atar (kaynaklar zaten altta yazıyor).</summary>
+    public static string DropSourceTalk(string answer)
+    {
+        var sentences = System.Text.RegularExpressions.Regex.Split(answer, @"(?<=[.!?])\s+").Where(s => s.Length > 0).ToList();
+        var kept = sentences.Where(s => !System.Text.RegularExpressions.Regex.IsMatch(TextNormalizer.Key(s), @"\bkaynak|\bvikipedi")).ToList();
+        return kept.Count == 0 ? answer : string.Join(' ', kept);
     }
 
     /// <summary>Dil modeline verilen kaynak metni: Vikipedi özeti, arama özetleri ve okunan sayfalardan ilgili paragraflar.</summary>

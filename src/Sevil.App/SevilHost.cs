@@ -22,6 +22,9 @@ public sealed class SevilHost
     public ActionRouter Router { get; }
     public LocalLlm Llm { get; }
     public LlmRouter LlmRouter { get; }
+    public FollowUpRewriter FollowUps { get; }
+    /// <summary>Son birkaç istek ve cevap: "peki ya yarın?" gibi devam sorularını anlamak için.</summary>
+    public Conversation Conversation { get; } = new();
     public string? StartupError { get; private set; }
 
     readonly Task<AppCatalog> _catalog;
@@ -31,6 +34,7 @@ public sealed class SevilHost
         _catalog = AppCatalog.LoadAsync();
         Llm = new LocalLlm(Path.Combine(ModelDir(), LocalLlm.FileName)) { Enabled = Settings.LlmEnabled };
         LlmRouter = new LlmRouter(Llm);
+        FollowUps = new FollowUpRewriter(Llm);
         Router = new ActionRouter(ActionCatalog.Create(() => _catalog, Timers, () => Settings.Location, Llm));
     }
 

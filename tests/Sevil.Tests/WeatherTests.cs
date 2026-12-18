@@ -268,3 +268,57 @@ public class WebSearchTests
         Assert.DoesNotContain("menü", text);
     }
 }
+
+public class ConversationTests
+{
+    [Theory]
+    [InlineData("peki ya cuma?", true)]
+    [InlineData("izmirde?", true)]
+    [InlineData("ne zaman öldü", true)]
+    [InlineData("daha kısa anlat", true)]
+    [InlineData("spotifydan drake god's plan şarkısını çal lütfen hemen şimdi", false)]
+    [InlineData("discordu bilgisayardan kaldır", false)]
+    public void LooksLikeFollowUp(string text, bool expected) =>
+        Assert.Equal(expected, Sevil.Actions.Llm.FollowUpRewriter.LooksLikeFollowUp(text));
+
+    [Fact]
+    public void Conversation_ForgetsAfterSilence_KeepsLastThree()
+    {
+        var c = new Sevil.Actions.Llm.Conversation(keep: 3, forget: TimeSpan.FromMinutes(5));
+        var t0 = new DateTime(2026, 12, 18, 10, 0, 0);
+        for (var i = 0; i < 4; i++) c.Add(new($"istek {i}", "answer", "cevap", t0.AddMinutes(i)));
+        Assert.Equal(["istek 1", "istek 2", "istek 3"], c.Recent(t0.AddMinutes(4)).Select(t => t.User));
+        Assert.Empty(c.Recent(t0.AddMinutes(9)));
+    }
+
+    [Theory]
+    [InlineData("cuma hava nasıl", "cuma hava nasıl")]
+    [InlineData("\"cuma hava nasıl\"", "cuma hava nasıl")]
+    [InlineData("", "peki ya cuma?")]
+    public void Accept_TrimsQuotes_FallsBackWhenEmpty(string rewritten, string expected) =>
+        Assert.Equal(expected, Sevil.Actions.Llm.FollowUpRewriter.Accept("peki ya cuma?", rewritten));
+
+    [Theory]
+    [InlineData("hava nasıl", 0)]
+    [InlineData("yarın hava nasıl", 1)]
+    [InlineData("öbür gün yağmur var mı", 2)]
+    [InlineData("3 gün sonra hava", 3)]
+    [InlineData("cuma hava nasıl", 0)]          // 18 Aralık 2026 cuma
+    [InlineData("cumartesi izmirde hava", 1)]
+    [InlineData("pazartesi hava", 3)]
+    public void Weather_DayOffset(string text, int expected) =>
+        Assert.Equal(expected, Sevil.Actions.Weather.WeatherFormatter.DayOffset(text, new DateTime(2026, 12, 18, 12, 0, 0)));
+
+    [Theory]
+    [InlineData("cuma", "")]
+    [InlineData("yarın izmir", "izmir")]
+    [InlineData("cumartesi kadıköy", "kadıköy")]
+    [InlineData("istanbul", "istanbul")]
+    public void Weather_StripDayWords(string place, string expected) =>
+        Assert.Equal(expected, Sevil.Actions.Weather.WeatherFormatter.StripDayWords(place));
+
+    [Fact]
+    public void Answer_DropsSentencesAboutSources() =>
+        Assert.Equal("Einstein 1955'te öldü.",
+            Sevil.Actions.Web.AnswerAction.DropSourceTalk("Einstein 1955'te öldü. Bu bilgi çeşitli kaynaklarda doğrulanmıştır."));
+}

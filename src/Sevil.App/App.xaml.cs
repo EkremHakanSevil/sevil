@@ -201,10 +201,20 @@ public partial class App : Application
             firstText ??= sw.Elapsed.TotalMilliseconds;
             if (n == 40) Save(w, Path.ChangeExtension(file, null) + "_ara.png");   // cevap yazılırken
         };
+        // "a || b": konuşma sırayla gönderilir (devam sorularını denemek için); her adımın anlaşılan hali ve cevabı yazılır.
+        var steps = text.Split(" || ");
+        var log = new List<string>();
+        foreach (var step in steps[..^1])
+        {
+            await w.SubmitAsync(step);
+            log.Add($"> {step}  [anlaşılan: {w.LastUnderstood}]{Environment.NewLine}{w.ResponseText}");
+            await Task.Delay(500);
+        }
         sw.Restart();
-        await w.SubmitAsync(text);
+        await w.SubmitAsync(steps[^1]);
+        if (steps.Length > 1) log.Add($"> {steps[^1]}  [anlaşılan: {w.LastUnderstood}]");
         var took = sw.Elapsed.TotalMilliseconds;
-        File.WriteAllText(Path.ChangeExtension(file, ".txt"), $"hazirlik {init:0.0} sn, istek {took:0} ms{(firstText is { } ft ? $", ilk yazi {ft:0} ms" : "")}, dil modeli: {(_host.Llm.OnGpu ? "ekran karti" : "islemci")}{Environment.NewLine}{w.ResponseText}" +
+        File.WriteAllText(Path.ChangeExtension(file, ".txt"), $"hazirlik {init:0.0} sn, istek {took:0} ms{(firstText is { } ft ? $", ilk yazi {ft:0} ms" : "")}, dil modeli: {(_host.Llm.OnGpu ? "ekran karti" : "islemci")}{Environment.NewLine}{string.Concat(log.Select(l => l + Environment.NewLine))}{w.ResponseText}" +
             (Sevil.Actions.Web.AnswerAction.LastSources is { Length: > 0 } src ? $"{Environment.NewLine}--- kaynaklar ---{Environment.NewLine}{src}" : ""));
         await Task.Delay(300);
         Save(w, file);
