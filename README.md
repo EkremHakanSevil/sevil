@@ -28,13 +28,14 @@ Atadığın tuşa (varsayılan **Ctrl+Alt+J**) basınca ekranın sağ üstünde 
 | `fifayı aç` | Steam/Epic kütüphanesindeki oyunu bulup başlatır (EA SPORTS FC) |
 | `airpodsumu bağla` | Eşleşmiş Bluetooth kulaklığı bilgisayara bağlar |
 | `elon musk hakkında haberleri araştır` | Google Haberler'den son başlıkları kaynaklarıyla gösterir |
-| `osmanlı devleti ne zaman kuruldu` | Vikipedi'ye bakıp kısa cevap verir, kaynağı gösterir |
+| `osmanlı devleti ne zaman kuruldu` | Vikipedi'ye ve web'e bakıp kısa cevap verir, kaynakları gösterir |
+| `trabzonspor teknik direktörü kim` | Güncel bilgiyi web'den bulur: "Thomas Reis" (Vikipedi'deki eski liste yerine) |
 | `futurela drakenin bir feati vardı onu` | Tarifi anlar, müzik kataloğunda gerçek şarkıyı bulur (Future - Life Is Good) ve çalar; uyan diğer şarkıları da söyler |
 | `indirilenleri aç` | İndirilenler klasörünü açar |
 | `10 dakika sonra haber ver` | Zamanlayıcı kurar |
 | `notepadi aç sonra saat kaç` | İkisini sırayla yapar |
 
-Yazım hatalarını, Türkçe karaktersiz yazmayı (`kaldir`, `sarki`) ve farklı söyleyişleri (`spotify'ı açar mısın`, `şu spotify'ı başlat`) anlar. Anlama tamamen bilgisayarda olur; yazdıkların hiçbir yapay zeka sunucusuna gitmez. İnternete sadece hava durumu (Open-Meteo), haberler (Google Haberler RSS), bilgi soruları (Vikipedi), şarkı tarifleri (Apple iTunes Search) ve web araması için çıkılır.
+Yazım hatalarını, Türkçe karaktersiz yazmayı (`kaldir`, `sarki`) ve farklı söyleyişleri (`spotify'ı açar mısın`, `şu spotify'ı başlat`) anlar. Anlama tamamen bilgisayarda olur; yazdıkların hiçbir yapay zeka sunucusuna gitmez. İnternete sadece hava durumu (Open-Meteo), haberler (Google Haberler RSS), bilgi soruları (Vikipedi ve Bing/DuckDuckGo araması), şarkı tarifleri (Apple iTunes Search) ve web araması için çıkılır.
 
 <p align="center">
   <img src="docs/ekran/4_hava_acik.png" width="400" alt="Hava durumu kartı">
@@ -68,7 +69,7 @@ flowchart LR
 - **Harf parçaları:** Yazım hatalarında kelimenin parçalarının çoğu aynı kaldığı için `spotfy` ile `spotify` yakın düşüyor.
 - **Karar katmanı:** İki özellik birleştirilip ölçekleniyor ve uygulama içinde birkaç saniyede eğitilen softmax regresyondan geçiyor. 26 komut ve bir "komut değil" sınıfı için ~1280 örnek cümle, her biri için yazım hatalı varyantlar otomatik üretiliyor.
 - **Dil modeli (ikinci kademe):** Sınıflandırıcı emin değilse ya da istek hiçbir komuta benzemiyorsa, cümle bilgisayarda çalışan küçük bir dil modeline gider: [Qwen3-4B-Instruct-2507](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507) (Apache 2.0, [unsloth](https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF) Q4_K_M, 2,5 GB), [LLamaSharp](https://github.com/SciSharp/LLamaSharp) ile Vulkan üstünden ekran kartında. Model çıktısı bir dilbilgisiyle (GBNF) sabit komut listesine bağlı; yani komut uyduramaz, sadece listeden seçer ve ayrıntıyı ("drake future") çıkarır. Tehlikeli komutlar yine onay ister. Yönlendirme ~1,2 sn, Vikipedi'li cevap ~3-6 sn. 10 dakika kullanılmazsa model bellekten atılır (oyunlar için ekran kartı belleği boşalır). Model yoksa ya da ayarlardan kapatılırsa S.E.V.I.L eskisi gibi çalışır.
-- **Bilgi soruları:** Cevap Vikipedi özetinden çıkarılır ve kaynak gösterilir; ilgili sayfa bulunamazsa model kendi bilgisiyle kısa cevap verir. 4B'lik bir model zaman zaman yanlış ayrıntı uydurabilir.
+- **Bilgi soruları (arka planda araştırma):** Vikipedi ve web araması aynı anda yapılır (Bing'in anahtarsız sonuç sayfası, olmazsa DuckDuckGo). İlk iki sonucun sayfası indirilip soruyla en ilgili paragrafları seçilir; model cevabı bu kaynaklardan çıkarır, kaynaklar çelişirse güncel olanı seçer ve kullandığı siteleri gösterir. Tarayıcı açılmaz. Kaynak bulunamazsa model kendi bilgisiyle kısa cevap verir; 4B'lik bir model zaman zaman yanlış ayrıntı uydurabilir. Araştırmalı cevap ~6-10 sn sürer.
 - **Oyunlar:** Steam (`libraryfolders.vdf` + `appmanifest`) ve Epic kütüphaneleri taranır; `fifa` → EA SPORTS FC, `lol`, `cs2`, `gta` gibi takma adlar tanımlı.
 - **Bluetooth:** Eşleşmiş ses aygıtına Windows ses sürücüsünün "yeniden bağlan" isteği gönderilir (Core Audio aygıt topolojisi → Bluetooth sürücüsünün `IKsControl` arayüzü). Ayarlar penceresine girmeden kulaklık telefondan bilgisayara alınır.
 - **Ayrıntılar:** Program adları Başlat menüsü ve kayıt defteri taranarak bulunuyor. `vs code` → Visual Studio Code, `notepad` → Not Defteri gibi eş adlar tanımlı.
@@ -133,7 +134,7 @@ Hava durumu için konum sırasıyla şuradan alınır: ayarlarda yazdığın yer
 src/Sevil.Core      metin, özellikler, sınıflandırıcı, ayrıntı çıkarma, öğrenme (arayüzden bağımsız)
 src/Sevil.Actions   Windows işleri: programlar ve oyunlar, ses (Core Audio), Bluetooth, medya, güç; haber, Vikipedi, yerel dil modeli (Llm/)
 src/Sevil.App       WPF arayüz: sağ üst baloncuk ve animasyonlar, açık/koyu tema, kısayol, tepsi, ayarlar (WPF UI)
-tests/Sevil.Tests   133 test: birim testleri, doğruluk testi, gerçek kullanıcı cümleleri
+tests/Sevil.Tests   136 test: birim testleri, doğruluk testi, gerçek kullanıcı cümleleri
 data/intents        komut başına eğitim örnekleri
 scripts/            model indirme (anlam modeli, dil modeli), efekt seslerini üretme
 ```
@@ -149,11 +150,11 @@ Testler: `dotnet test`. Geliştirici kipleri: `Sevil.exe --say "saat kaç" sonuc
 **S.E.V.I.L** is a small, fully local desktop assistant for Windows that understands Turkish. Press a hotkey, type what you want ("open whatsapp", "play tarkan on spotify", "what's the weather tomorrow", "connect my airpods", "news about X", "launch fifa") and it does it in the background, answering in a small animated bubble at the top right (light and dark themes).
 
 - **Not if-else:** a pretrained multilingual sentence model (multilingual-e5-small, ONNX, CPU) plus character n-grams feed a softmax classifier trained in-app on ~1280 examples with auto-generated typo variants. **95.5%** intent accuracy on 268 unseen, mostly misspelled or casual test sentences.
-- **Local LLM fallback:** unclear or unknown requests go to Qwen3-4B-Instruct-2507 (Q4_K_M GGUF) running on the GPU via LLamaSharp/Vulkan. Its output is grammar-constrained (GBNF) to the fixed command list, so it can route but never invent commands; general questions are answered from Wikipedia with the source shown. Unloaded after 10 idle minutes.
+- **Local LLM fallback:** unclear or unknown requests go to Qwen3-4B-Instruct-2507 (Q4_K_M GGUF) running on the GPU via LLamaSharp/Vulkan. Its output is grammar-constrained (GBNF) to the fixed command list, so it can route but never invent commands; general questions are researched in the background (Wikipedia plus Bing/DuckDuckGo results and the most relevant paragraphs of the top pages) and answered with the sources shown. Unloaded after 10 idle minutes.
 - **More skills:** Google News headlines, Steam/Epic game launching, Bluetooth headphone reconnect via the Core Audio device topology and the BT driver's `IKsControl`.
 - **Learns while you use it:** when unsure it offers the top choices, and your pick is added to the training set and the model retrains in the background. Unknown requests are logged for new skills.
 - **Safe by design:** uninstall/shutdown always ask for confirmation (focus on "No"), user text is never executed as a command.
-- **Stack:** C# / .NET 10, WPF + WPF UI, ONNX Runtime, Microsoft.ML.Tokenizers, LLamaSharp (llama.cpp), Windows UI Automation, Open-Meteo, xUnit (133 tests).
+- **Stack:** C# / .NET 10, WPF + WPF UI, ONNX Runtime, Microsoft.ML.Tokenizers, LLamaSharp (llama.cpp), Windows UI Automation, Open-Meteo, xUnit (136 tests).
 
 Setup: `.\scripts\download-model.ps1` (and optionally `.\scripts\download-llm.ps1`), then `dotnet run --project src/Sevil.App -c Release`.
 
