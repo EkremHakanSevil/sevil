@@ -92,6 +92,7 @@ public partial class MainWindow : Window
     public void ShowBox()
     {
         _autoHide?.Cancel();
+        _host.Llm.Warm();   // sen yazarken dil modeli belleğe yüklenir
         if (_mode != Mode.Input)
         {
             Input.Text = "";
@@ -220,6 +221,44 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>
+    /// Dil modeli cevabı üretirken metnin o ana kadarki hali: top karta açılır, metin geldikçe büyür.
+    /// İş bitince ShowResult son hali (kaynak satırıyla) gösterir; o ana dek kendiliğinden kapanmaz.
+    /// </summary>
+    /// <summary>Geliştirici kipi: her ara metin gösterildiğinde kaçıncı olduğu (ilk kelimenin süresini ölçmek, ara görüntü almak için).</summary>
+    public Action<int>? PartialShown { get; set; }
+    int _partials;
+
+    void ShowPartial(string text)
+    {
+        if (!_busy || _pendingChoice is not null || text.Length == 0) return;
+        PartialShown?.Invoke(++_partials);
+        ShowLive(text, SymbolRegular.Sparkle24);
+    }
+
+    /// <summary>İş sürerken karttaki canlı metin (aşama ya da yazılmakta olan cevap). Kendiliğinden kapanmaz.</summary>
+    void ShowLive(string text, SymbolRegular icon)
+    {
+        if (!_busy || _pendingChoice is not null || text.Length == 0) return;
+        if (_mode != Mode.Result)
+        {
+            ShowResult(text, BubbleKind.Done, icon);
+            _autoHide?.Cancel();
+            return;
+        }
+        ResultIcon.Symbol = icon;
+        var width = text.Length > 120 ? WideWidth : FullWidth;
+        var (title, detail) = Split(text);
+        ResultTitle.Text = title;
+        ResultDetail.Text = detail;
+        ResultDetail.Visibility = detail.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ResultLayer.Measure(new Size(width - 2, double.PositiveInfinity));
+        var height = Math.Max(PillHeight, ResultLayer.DesiredSize.Height + 2);
+        Card.CornerRadius = new CornerRadius(height > PillHeight + 4 ? 18 : PillHeight / 2);
+        if (Math.Abs(Card.ActualWidth - width) > 1) Animate(Card, WidthProperty, width, Fast, EaseOut);
+        if (Math.Abs(Card.ActualHeight - height) > 1) Animate(Card, HeightProperty, height, Fast, EaseOut);
+    }
+
     /// <summary>Saat dolunca, S.E.V.I.L kapalıyken de kart olarak çıkar (odağı çalmaz).</summary>
     public void Notify(string message)
     {
@@ -257,6 +296,7 @@ public partial class MainWindow : Window
 
         _busy = true;
         _intent = null;
+        _partials = 0;
         Input.IsReadOnly = true;
         ShowThinking();
         _sounds.Play("think");
@@ -330,7 +370,11 @@ public partial class MainWindow : Window
 
     async Task<ActionResult?> Run(Execute e)
     {
-        var request = new ActionRequest(e.Text, e.Intent, e.Remainder);
+        var request = new ActionRequest(e.Text, e.Intent, e.Remainder)
+        {
+            Progress = new Progress<string>(ShowPartial),
+            Status = new Progress<string>(s => { if (_partials == 0) ShowLive(s, SymbolRegular.Globe24); }),   // cevap yazılmaya başlayınca aşama yazısı biter
+        };
         var confirmed = false;
         if (_host.Router.NeedsConfirmation(request))
         {

@@ -102,7 +102,7 @@ public static partial class WebSearch
     public static async Task<string> ReadRelevantAsync(string url, string question, int maxChars, CancellationToken ct)
     {
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        cts.CancelAfter(TimeSpan.FromSeconds(3));
+        cts.CancelAfter(TimeSpan.FromSeconds(2));
         try
         {
             using var resp = await WeatherClient.Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cts.Token);

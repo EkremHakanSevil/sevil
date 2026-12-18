@@ -46,6 +46,21 @@ public sealed class LocalLlm : IDisposable
         lock (_loadLock) return _loading ??= Task.Run(Load);
     }
 
+    /// <summary>
+    /// Kullanıcı yazmaya başladığında çağrılır: model bellekte değilse arka planda yüklenir, bellekteyse boşta kalma süresi yeniden başlar.
+    /// Böylece 10 dakikalık boşluktan sonraki ilk soruda yükleme beklenmez (yazarken biter).
+    /// </summary>
+    public void Warm()
+    {
+        if (!IsAvailable) return;
+        _ = EnsureLoadedAsync().ContinueWith(_ =>
+        {
+            if (_gate.CurrentCount == 0) return;   // şu an kullanılıyor: süre zaten iş bitince başlar
+            _idleTimer?.Dispose();
+            _idleTimer = new Timer(_ => Unload(), null, _idleUnload, Timeout.InfiniteTimeSpan);
+        }, TaskScheduler.Default);
+    }
+
     bool Load()
     {
         if (Interlocked.Exchange(ref _nativeConfigured, 1) == 0)
@@ -71,8 +86,10 @@ public sealed class LocalLlm : IDisposable
     }
 
     /// <summary>Tek seferlik soru-cevap. gbnf verilirse çıktı o kalıba zorlanır (ör. JSON).</summary>
+    /// <param name="onText">Cevap üretilirken temizlenmiş metnin o ana kadarki hali (balonda yazılırken göstermek için).</param>
+    /// <param name="maxSentences">0'dan büyükse bu kadar cümle tamamlanınca üretim durur (fazlası çoğu zaman uydurma ayrıntı, hem de süre kazanılır).</param>
     public async Task<string> ChatAsync(string system, string user, int maxTokens = 320, string? gbnf = null,
-        float temperature = 0.4f, CancellationToken ct = default)
+        float temperature = 0.4f, CancellationToken ct = default, Action<string>? onText = null, int maxSentences = 0)
     {
         if (!await EnsureLoadedAsync()) throw new InvalidOperationException(LastError ?? "Bilgi modeli yok.");
         await _gate.WaitAsync(ct);
@@ -88,8 +105,18 @@ public sealed class LocalLlm : IDisposable
             };
             var ip = new InferenceParams { MaxTokens = maxTokens, AntiPrompts = ["<|im_end|>"], SamplingPipeline = sampling };
             var sb = new StringBuilder();
-            await foreach (var piece in executor.InferAsync(prompt, ip, ct)) sb.Append(piece);
-            return Clean(sb.ToString());
+            var shown = "";
+            await foreach (var piece in executor.InferAsync(prompt, ip, ct))
+            {
+                sb.Append(piece);
+                if (onText is null && maxSentences == 0) continue;
+                var text = Clean(sb.ToString());
+                var cut = maxSentences > 0 ? FirstSentences(text, maxSentences) : text;
+                if (cut != shown && cut.Length > 0) { shown = cut; onText?.Invoke(cut); }
+                if (maxSentences > 0 && cut.Length < text.TrimEnd().Length - 1) break;   // yeni bir cümleye geçti: yeter
+            }
+            var all = Clean(sb.ToString());
+            return maxSentences > 0 ? FirstSentences(all, maxSentences) : all;
         }
         finally
         {

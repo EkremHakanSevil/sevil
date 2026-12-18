@@ -1,7 +1,13 @@
 namespace Sevil.Actions;
 
 /// <summary>Anlaşılmış bir istek: hangi komut, kalan ad/metin kısmı ve özgün cümle.</summary>
-public sealed record ActionRequest(string Text, string Intent, string Remainder);
+public sealed record ActionRequest(string Text, string Intent, string Remainder)
+{
+    /// <summary>Uzun süren işler (dil modeli cevabı) ara metni buraya bildirir; balon cevabı yazılırken gösterir.</summary>
+    public IProgress<string>? Progress { get; init; }
+    /// <summary>Uzun işin o anki aşaması ("Araştırıyorum…", "2 sayfa okuyorum…"); balon bekleme sırasında bunu yazar.</summary>
+    public IProgress<string>? Status { get; init; }
+}
 
 /// <param name="Link">Varsa karta tıklayınca açılan adres (haber kaynakları, Vikipedi sayfası).</param>
 public sealed record ActionResult(bool Ok, string Message, string? Link = null)
