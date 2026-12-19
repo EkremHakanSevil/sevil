@@ -77,6 +77,18 @@ public partial class MainWindow : Window
     /// <summary>Son isteğin anlaşılan hali (devam sorusuysa yeniden yazılmış cümle); geliştirici kipi için.</summary>
     public string? LastUnderstood { get; private set; }
 
+    nint _targetWindow;
+
+    /// <summary>Geliştirici kipleri: balon ekranın dışında açılır, odak çalmaz (kullanıcının ekranında bir şey belirmez).</summary>
+    public bool OffScreen { get; set; }
+
+    /// <summary>Öndeki pencere, S.E.V.I.L'in kendisi değilse (geliştirici kipinde ShowBox çağrılmadan da çalışsın).</summary>
+    nint OtherForeground()
+    {
+        var front = Sevil.Actions.Platform.Windows.Foreground();
+        return front == new System.Windows.Interop.WindowInteropHelper(this).Handle ? 0 : front;
+    }
+
     public string ResponseText => ResultDetail.Visibility == Visibility.Visible ? $"{ResultTitle.Text} {ResultDetail.Text}" : ResultTitle.Text;
     /// <summary>Test kipi: sorular otomatik "vazgeç" ile cevaplanır; soru anında bu eylem çağrılır (ekran görüntüsü için).</summary>
     public Action<string>? AutoDecline { get; set; }
@@ -96,6 +108,8 @@ public partial class MainWindow : Window
     {
         _autoHide?.Cancel();
         _host.Llm.Warm();   // sen yazarken dil modeli belleğe yüklenir
+        var front = Sevil.Actions.Platform.Windows.Foreground();
+        if (front != 0 && front != new System.Windows.Interop.WindowInteropHelper(this).Handle) _targetWindow = front;   // "ekrandakini açıkla" bu pencereye bakar
         if (_mode != Mode.Input)
         {
             Input.Text = "";
@@ -118,7 +132,7 @@ public partial class MainWindow : Window
             Animate(Card, WidthProperty, FullWidth, Morph, EaseOut);
             _mode = Mode.Input;
         }
-        Activate();
+        if (!OffScreen) Activate();   // geliştirici kipinde odak çalınmaz
         Input.Focus();
         if (_host.StartupError is { } err) ShowResult(err, BubbleKind.Error);
     }
@@ -213,7 +227,7 @@ public partial class MainWindow : Window
 
         if (made.Count > 0)
         {
-            Activate();
+            if (!OffScreen) Activate();
             made[Math.Min(focusIndex, made.Count - 1)].Focus();   // onayda odak "Hayır"da: Enter'a basmak bir şey kaldırmaz
             _hideMs = 0;
         }
@@ -388,6 +402,7 @@ public partial class MainWindow : Window
         {
             Progress = new Progress<string>(ShowPartial),
             Status = new Progress<string>(s => { if (_partials == 0) ShowLive(s, SymbolRegular.Globe24); }),   // cevap yazılmaya başlayınca aşama yazısı biter
+            TargetWindow = _targetWindow != 0 ? _targetWindow : OtherForeground(),
         };
         var confirmed = false;
         if (_host.Router.NeedsConfirmation(request))
@@ -452,6 +467,7 @@ public partial class MainWindow : Window
         "power.shutdown" or "power.restart" or "power.sleep" => SymbolRegular.Power24,
         "time.now" => SymbolRegular.Clock24,
         "timer.set" => SymbolRegular.Timer24,
+        "screen.explain" => SymbolRegular.ScanText24,
         "wifi.on" => SymbolRegular.Wifi124,
         "wifi.off" => SymbolRegular.WifiOff24,
         "brightness.set" => SymbolRegular.BrightnessHigh24,
@@ -470,7 +486,7 @@ public partial class MainWindow : Window
     {
         if (IsVisible) return;
         var area = SystemParameters.WorkArea;
-        Left = area.Right - Width;
+        Left = OffScreen ? -30000 : area.Right - Width;   // geliştirici kipinde ekranın dışında çizilir (görüntüsü yine kaydedilir)
         Top = area.Top;
         Show();
     }

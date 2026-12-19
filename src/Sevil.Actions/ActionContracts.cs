@@ -7,6 +7,8 @@ public sealed record ActionRequest(string Text, string Intent, string Remainder)
     public IProgress<string>? Progress { get; init; }
     /// <summary>Uzun işin o anki aşaması ("Araştırıyorum…", "2 sayfa okuyorum…"); balon bekleme sırasında bunu yazar.</summary>
     public IProgress<string>? Status { get; init; }
+    /// <summary>S.E.V.I.L açılmadan önce öndeki pencere ("ekrandakini açıkla" bu pencereye bakar). 0: bilinmiyor.</summary>
+    public nint TargetWindow { get; init; }
 }
 
 /// <param name="Link">Varsa karta tıklayınca açılan adres (haber kaynakları, Vikipedi sayfası).</param>

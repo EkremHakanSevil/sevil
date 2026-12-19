@@ -38,6 +38,7 @@ public sealed class LlmRouter(LocalLlm llm)
         ("power.sleep", "uyku moduna al"),
         ("time.now", "SADECE şu anki saat ya da bugünün tarihi soruluyorsa (saat kaç, bugün ayın kaçı)"),
         ("timer.set", "sadece süre için zamanlayıcı/sayaç kur (5 dakika zamanlayıcı). arg: süre"),
+        ("screen.explain", "ekranda/pencerede yazanı oku, açıkla, özetle ya da çevir (bu hata ne, şunu çevir). arg: boş"),
         ("wifi.on", "wi-fi/kablosuz interneti aç"),
         ("wifi.off", "wi-fi/kablosuz interneti kapat"),
         ("brightness.set", "ekran parlaklığını ayarla/artır/azalt. arg: sayı ya da boş"),

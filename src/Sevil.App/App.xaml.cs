@@ -35,6 +35,13 @@ public partial class App : Application
         if (!_hotkey.Register(_host.Settings.Hotkey))
             _tray.Warn("Kısayol kullanılamadı", $"{_host.Settings.Hotkey} başka bir program tarafından kullanılıyor. Ayarlardan değiştir.");
 
+        // Geliştirici kipleri sessiz ve görünmez çalışır: ses yok, balon ekranın dışında, odak çalınmaz.
+        if (e.Args.Any(a => a is "--say" or "--route" or "--demo-states" or "--demo-anim" or "--bt-list"))
+        {
+            _sounds.Volume = 0;
+            _window.OffScreen = true;
+        }
+
         var demoIndex = Array.IndexOf(e.Args, "--demo-states");
         if (demoIndex >= 0) { await RunDemo(e.Args.ElementAtOrDefault(demoIndex + 1) ?? "docs/ekran"); return; }
 
@@ -198,6 +205,9 @@ public partial class App : Application
     {
         var w = _window!;
         w.ShowBox();
+        // "--image <dosya.png>": ekran okuma, ekran yerine bu resme bakar (deneme sırasında ekranda pencere açılmasın)
+        var imageArg = Environment.GetCommandLineArgs().SkipWhile(a => a != "--image").Skip(1).FirstOrDefault();
+        if (imageArg is not null) Sevil.Actions.Os.ScreenExplainAction.TestImage = imageArg;
         var sw = Stopwatch.StartNew();
         await _host!.InitializeAsync();
         var init = sw.Elapsed.TotalSeconds;
@@ -222,7 +232,8 @@ public partial class App : Application
         if (steps.Length > 1) log.Add($"> {steps[^1]}  [anlaşılan: {w.LastUnderstood}]");
         var took = sw.Elapsed.TotalMilliseconds;
         File.WriteAllText(Path.ChangeExtension(file, ".txt"), $"hazirlik {init:0.0} sn, istek {took:0} ms{(firstText is { } ft ? $", ilk yazi {ft:0} ms" : "")}, dil modeli: {(_host.Llm.OnGpu ? "ekran karti" : "islemci")}{Environment.NewLine}{string.Concat(log.Select(l => l + Environment.NewLine))}{w.ResponseText}" +
-            (Sevil.Actions.Web.AnswerAction.LastSources is { Length: > 0 } src ? $"{Environment.NewLine}--- kaynaklar ---{Environment.NewLine}{src}" : ""));
+            (Sevil.Actions.Web.AnswerAction.LastSources is { Length: > 0 } src ? $"{Environment.NewLine}--- kaynaklar ---{Environment.NewLine}{src}" : "") +
+            (Sevil.Actions.Os.ScreenExplainAction.LastText is { Length: > 0 } seen ? $"{Environment.NewLine}--- ekranda okunan ---{Environment.NewLine}{seen}" : ""));
         await Task.Delay(300);
         Save(w, file);
         ExitApp();
