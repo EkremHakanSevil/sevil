@@ -19,5 +19,7 @@ public static class ActionCatalog
         new TimeAction(), new TimerAction(reminders), new ReminderAction(reminders), new ReminderListAction(reminders), new ReminderCancelAction(reminders), new WeatherAction(new LocationService(manualLocation)),
         new NewsAction(), new AnswerAction(llm),
         new BluetoothAction(connect: true), new BluetoothAction(connect: false),
+        new WifiAction(on: true), new WifiAction(on: false), new BrightnessAction(), new AudioOutputAction(),
+        new ThemeAction(dark: true), new ThemeAction(dark: false), new SettingsOpenAction(),
     ];
 }

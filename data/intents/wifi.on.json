@@ -1,0 +1,33 @@
+{
+  "intent": "wifi.on",
+  "keywords": [
+    "wifi",
+    "wi-fi",
+    "kablosuz",
+    "aç",
+    "ac",
+    "bağlan"
+  ],
+  "examples": [
+    "wifiyi aç",
+    "wi-fi aç",
+    "kablosuz interneti aç",
+    "wifi açar mısın",
+    "wifiyi açsana",
+    "wifi ac",
+    "bilgisayarın wifisini aç",
+    "wi-fi'yi etkinleştir",
+    "kablosuz ağı aç",
+    "wifiyi geri aç",
+    "interneti wifi'den aç",
+    "wifi'yi aktif et",
+    "wifi açık olsun",
+    "wi fi aç lütfen",
+    "kablosuzu aç",
+    "wifi'yi aç bakalım",
+    "wifiyi tekrar aç",
+    "wlan aç",
+    "wifi bağlantısını aç",
+    "wifi'yi açabilir misin"
+  ]
+}

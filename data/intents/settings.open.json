@@ -1,0 +1,39 @@
+{
+  "intent": "settings.open",
+  "keywords": [
+    "ayar",
+    "ayarları",
+    "ayarlarını",
+    "ayarlar",
+    "sayfası",
+    "aç",
+    "göster"
+  ],
+  "examples": [
+    "bluetooth ayarlarını aç",
+    "ekran ayarlarını aç",
+    "ses ayarlarını göster",
+    "windows ayarlarını aç",
+    "wifi ayarlarını aç",
+    "bildirim ayarlarını aç",
+    "windows update aç",
+    "güncellemeleri kontrol et",
+    "ayarları aç",
+    "pil ayarlarını aç",
+    "kişiselleştirme ayarlarını aç",
+    "duvar kağıdı ayarlarını aç",
+    "fare ayarlarını aç",
+    "depolama ayarlarını aç",
+    "gizlilik ayarlarını aç",
+    "tarih saat ayarlarını aç",
+    "yazıcı ayarlarını aç",
+    "dil ayarlarını aç",
+    "uygulamalar ayarını aç",
+    "ağ ayarlarını aç",
+    "ekran çözünürlüğü ayarına gir",
+    "mikrofon ayarlarını aç",
+    "oyun ayarlarını aç",
+    "ayarlar sayfasını aç",
+    "güç ayarlarını aç"
+  ]
+}

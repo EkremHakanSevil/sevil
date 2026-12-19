@@ -1,0 +1,42 @@
+{
+  "intent": "audio.output",
+  "keywords": [
+    "hoparlör",
+    "hoparlöre",
+    "kulaklık",
+    "kulaklığa",
+    "çıkış",
+    "çıkışı",
+    "ses",
+    "geç",
+    "aktar",
+    "ver"
+  ],
+  "examples": [
+    "sesi hoparlöre ver",
+    "kulaklığa geç",
+    "ses çıkışını değiştir",
+    "sesi kulaklıktan ver",
+    "hoparlörden çal",
+    "sesi monitöre aktar",
+    "ses çıkışını hoparlör yap",
+    "kulaklıktan dinlemek istiyorum sesi oraya ver",
+    "sesi airpodsa ver",
+    "hoparlöre geç",
+    "ses çıkışını kulaklık yap",
+    "sesi diğer çıkışa ver",
+    "sesi televizyona ver",
+    "çıkış aygıtını değiştir",
+    "sesi hoparlöre aktar",
+    "hoparlore gec",
+    "kulakliga gec",
+    "ses hoparlörden gelsin",
+    "sesi kulaklığa al",
+    "sesi başka çıkıştan ver",
+    "varsayılan ses aygıtını değiştir",
+    "sesi hdmi'ye ver",
+    "sesler kulaklıktan gelsin",
+    "sesi realtek'e ver",
+    "ses kaynağını değiştir hoparlör"
+  ]
+}

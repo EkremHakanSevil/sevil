@@ -1,0 +1,39 @@
+{
+  "intent": "brightness.set",
+  "keywords": [
+    "parlaklık",
+    "parlaklığı",
+    "parlaklik",
+    "ekran",
+    "ışık",
+    "karart",
+    "aydınlat"
+  ],
+  "examples": [
+    "parlaklığı 70 yap",
+    "ekran parlaklığını artır",
+    "parlaklığı azalt",
+    "ekranı biraz karart",
+    "parlaklığı en yükseğe çıkar",
+    "parlaklik 50",
+    "ekran çok parlak kıs",
+    "parlaklığı düşür",
+    "ekranı aydınlat",
+    "parlaklığı yüzde 30 yap",
+    "ekran parlaklığını biraz aç",
+    "parlaklığı sonuna kadar aç",
+    "gözüm yanıyor ekranı karart",
+    "parlakligi artir",
+    "parlaklığı 100 yap",
+    "ekran parlaklığı 40 olsun",
+    "parlaklığı en düşüğe al",
+    "ekranın ışığını azalt",
+    "parlaklığı biraz yükselt",
+    "ekran karanlık parlaklığı artır",
+    "parlaklık ayarla",
+    "parlaklığı 20ye indir",
+    "ekranı daha parlak yap",
+    "parlaklığı kıs",
+    "ekran parlaklığını yarıya indir"
+  ]
+}
