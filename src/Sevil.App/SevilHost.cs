@@ -16,12 +16,16 @@ public sealed class SevilHost
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Sevil");
 
     public SevilSettings Settings { get; private set; } = SettingsStore.Load(DataDir);
-    public TimerService Timers { get; } = new();
+    /// <summary>Kalıcı hatırlatıcılar ve zamanlayıcılar (%APPDATA%\Sevil\hatirlaticilar.json).</summary>
+    public ReminderService Reminders { get; } = new(Path.Combine(DataDir, "hatirlaticilar.json"));
     public LearningStore Store { get; } = new(DataDir);
     public Assistant? Assistant { get; private set; }
     public ActionRouter Router { get; }
     public LocalLlm Llm { get; }
     public LlmRouter LlmRouter { get; }
+    public FollowUpRewriter FollowUps { get; }
+    /// <summary>Son birkaç istek ve cevap: "peki ya yarın?" gibi devam sorularını anlamak için.</summary>
+    public Conversation Conversation { get; } = new();
     public string? StartupError { get; private set; }
 
     readonly Task<AppCatalog> _catalog;
@@ -31,7 +35,8 @@ public sealed class SevilHost
         _catalog = AppCatalog.LoadAsync();
         Llm = new LocalLlm(Path.Combine(ModelDir(), LocalLlm.FileName)) { Enabled = Settings.LlmEnabled };
         LlmRouter = new LlmRouter(Llm);
-        Router = new ActionRouter(ActionCatalog.Create(() => _catalog, Timers, () => Settings.Location, Llm));
+        FollowUps = new FollowUpRewriter(Llm);
+        Router = new ActionRouter(ActionCatalog.Create(() => _catalog, Reminders, () => Settings.Location, Llm));
     }
 
     /// <summary>Model yükleme ve eğitim; birkaç saniye sürer, arayüz bu sırada "Hazırlanıyor" der.</summary>

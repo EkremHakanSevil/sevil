@@ -74,6 +74,21 @@ public partial class MainWindow : Window
     }
 
     public bool IsWaiting => _pendingChoice is not null;
+    /// <summary>Son isteğin anlaşılan hali (devam sorusuysa yeniden yazılmış cümle); geliştirici kipi için.</summary>
+    public string? LastUnderstood { get; private set; }
+
+    nint _targetWindow;
+
+    /// <summary>Geliştirici kipleri: balon ekranın dışında açılır, odak çalmaz (kullanıcının ekranında bir şey belirmez).</summary>
+    public bool OffScreen { get; set; }
+
+    /// <summary>Öndeki pencere, S.E.V.I.L'in kendisi değilse (geliştirici kipinde ShowBox çağrılmadan da çalışsın).</summary>
+    nint OtherForeground()
+    {
+        var front = Sevil.Actions.Platform.Windows.Foreground();
+        return front == new System.Windows.Interop.WindowInteropHelper(this).Handle ? 0 : front;
+    }
+
     public string ResponseText => ResultDetail.Visibility == Visibility.Visible ? $"{ResultTitle.Text} {ResultDetail.Text}" : ResultTitle.Text;
     /// <summary>Test kipi: sorular otomatik "vazgeç" ile cevaplanır; soru anında bu eylem çağrılır (ekran görüntüsü için).</summary>
     public Action<string>? AutoDecline { get; set; }
@@ -92,6 +107,9 @@ public partial class MainWindow : Window
     public void ShowBox()
     {
         _autoHide?.Cancel();
+        _host.Llm.Warm();   // sen yazarken dil modeli belleğe yüklenir
+        var front = Sevil.Actions.Platform.Windows.Foreground();
+        if (front != 0 && front != new System.Windows.Interop.WindowInteropHelper(this).Handle) _targetWindow = front;   // "ekrandakini açıkla" bu pencereye bakar
         if (_mode != Mode.Input)
         {
             Input.Text = "";
@@ -114,7 +132,7 @@ public partial class MainWindow : Window
             Animate(Card, WidthProperty, FullWidth, Morph, EaseOut);
             _mode = Mode.Input;
         }
-        Activate();
+        if (!OffScreen) Activate();   // geliştirici kipinde odak çalınmaz
         Input.Focus();
         if (_host.StartupError is { } err) ShowResult(err, BubbleKind.Error);
     }
@@ -209,7 +227,7 @@ public partial class MainWindow : Window
 
         if (made.Count > 0)
         {
-            Activate();
+            if (!OffScreen) Activate();
             made[Math.Min(focusIndex, made.Count - 1)].Focus();   // onayda odak "Hayır"da: Enter'a basmak bir şey kaldırmaz
             _hideMs = 0;
         }
@@ -218,6 +236,44 @@ public partial class MainWindow : Window
             _hideMs = Math.Clamp(2800 + 50 * message.Length, 3500, 22000) + (kind == BubbleKind.Error ? 1500 : 0);   // okuma süresi
             ScheduleHide(_hideMs);
         }
+    }
+
+    /// <summary>
+    /// Dil modeli cevabı üretirken metnin o ana kadarki hali: top karta açılır, metin geldikçe büyür.
+    /// İş bitince ShowResult son hali (kaynak satırıyla) gösterir; o ana dek kendiliğinden kapanmaz.
+    /// </summary>
+    /// <summary>Geliştirici kipi: her ara metin gösterildiğinde kaçıncı olduğu (ilk kelimenin süresini ölçmek, ara görüntü almak için).</summary>
+    public Action<int>? PartialShown { get; set; }
+    int _partials;
+
+    void ShowPartial(string text)
+    {
+        if (!_busy || _pendingChoice is not null || text.Length == 0) return;
+        PartialShown?.Invoke(++_partials);
+        ShowLive(text, SymbolRegular.Sparkle24);
+    }
+
+    /// <summary>İş sürerken karttaki canlı metin (aşama ya da yazılmakta olan cevap). Kendiliğinden kapanmaz.</summary>
+    void ShowLive(string text, SymbolRegular icon)
+    {
+        if (!_busy || _pendingChoice is not null || text.Length == 0) return;
+        if (_mode != Mode.Result)
+        {
+            ShowResult(text, BubbleKind.Done, icon);
+            _autoHide?.Cancel();
+            return;
+        }
+        ResultIcon.Symbol = icon;
+        var width = text.Length > 120 ? WideWidth : FullWidth;
+        var (title, detail) = Split(text);
+        ResultTitle.Text = title;
+        ResultDetail.Text = detail;
+        ResultDetail.Visibility = detail.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ResultLayer.Measure(new Size(width - 2, double.PositiveInfinity));
+        var height = Math.Max(PillHeight, ResultLayer.DesiredSize.Height + 2);
+        Card.CornerRadius = new CornerRadius(height > PillHeight + 4 ? 18 : PillHeight / 2);
+        if (Math.Abs(Card.ActualWidth - width) > 1) Animate(Card, WidthProperty, width, Fast, EaseOut);
+        if (Math.Abs(Card.ActualHeight - height) > 1) Animate(Card, HeightProperty, height, Fast, EaseOut);
     }
 
     /// <summary>Saat dolunca, S.E.V.I.L kapalıyken de kart olarak çıkar (odağı çalmaz).</summary>
@@ -257,13 +313,24 @@ public partial class MainWindow : Window
 
         _busy = true;
         _intent = null;
+        _partials = 0;
         Input.IsReadOnly = true;
         ShowThinking();
         _sounds.Play("think");
         var results = new List<ActionResult>();
         try
         {
+            // Öncekine bağlı kısa mesaj ("peki ya cuma?"): dil modeli tek başına anlaşılır bir isteğe çevirir.
+            var history = _host.Conversation.Recent(DateTime.Now);
             var decisions = await Task.Run(() => assistant.Decide(text));
+            var confidence = decisions is [Execute { } only] ? only.Confidence : 0f;
+            if (history.Count > 0 && _host.FollowUps.IsAvailable && confidence < 0.9f &&
+                (Sevil.Actions.Llm.FollowUpRewriter.LooksLikeFollowUp(text) || Sevil.Actions.Llm.FollowUpRewriter.ShortAndUnclear(text, confidence)))
+            {
+                var rewritten = await _host.FollowUps.RewriteAsync(history, text);
+                if (rewritten != text) { text = rewritten; decisions = await Task.Run(() => assistant.Decide(text)); }
+            }
+            LastUnderstood = text;
             foreach (var d in decisions)
             {
                 var r = await Handle(assistant, d);
@@ -283,6 +350,7 @@ public partial class MainWindow : Window
         if (results.Count == 0) { ShowResult("Tamam, yapmıyorum.", BubbleKind.Info); return; }
         var ok = results.All(r => r.Ok);
         var message = string.Join("\n", results.Select(r => r.Message));
+        _host.Conversation.Add(new Sevil.Actions.Llm.Turn(text, _intent, message, DateTime.Now));
         ShowResult(message, ok ? BubbleKind.Done : BubbleKind.Error, ok ? IconFor(_intent, message) : null,
             link: results.Count == 1 ? results[0].Link : null);
         _sounds.Play(ok ? "success" : "error");
@@ -330,7 +398,12 @@ public partial class MainWindow : Window
 
     async Task<ActionResult?> Run(Execute e)
     {
-        var request = new ActionRequest(e.Text, e.Intent, e.Remainder);
+        var request = new ActionRequest(e.Text, e.Intent, e.Remainder)
+        {
+            Progress = new Progress<string>(ShowPartial),
+            Status = new Progress<string>(s => { if (_partials == 0) ShowLive(s, SymbolRegular.Globe24); }),   // cevap yazılmaya başlayınca aşama yazısı biter
+            TargetWindow = _targetWindow != 0 ? _targetWindow : OtherForeground(),
+        };
         var confirmed = false;
         if (_host.Router.NeedsConfirmation(request))
         {
@@ -394,6 +467,15 @@ public partial class MainWindow : Window
         "power.shutdown" or "power.restart" or "power.sleep" => SymbolRegular.Power24,
         "time.now" => SymbolRegular.Clock24,
         "timer.set" => SymbolRegular.Timer24,
+        "screen.explain" => SymbolRegular.ScanText24,
+        "wifi.on" => SymbolRegular.Wifi124,
+        "wifi.off" => SymbolRegular.WifiOff24,
+        "brightness.set" => SymbolRegular.BrightnessHigh24,
+        "audio.output" => SymbolRegular.HeadphonesSoundWave24,
+        "theme.dark" => SymbolRegular.WeatherMoon24,
+        "theme.light" => SymbolRegular.WeatherSunny24,
+        "settings.open" => SymbolRegular.Settings24,
+        "reminder.set" or "reminder.list" or "reminder.cancel" => SymbolRegular.Alert24,
         "news" => SymbolRegular.News24,
         "bluetooth.connect" or "bluetooth.disconnect" => SymbolRegular.BluetoothConnected24,
         "answer" => SymbolRegular.Sparkle24,
@@ -404,7 +486,7 @@ public partial class MainWindow : Window
     {
         if (IsVisible) return;
         var area = SystemParameters.WorkArea;
-        Left = area.Right - Width;
+        Left = OffScreen ? -30000 : area.Right - Width;   // geliştirici kipinde ekranın dışında çizilir (görüntüsü yine kaydedilir)
         Top = area.Top;
         Show();
     }

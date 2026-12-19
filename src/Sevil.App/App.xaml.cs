@@ -34,7 +34,13 @@ public partial class App : Application
         _tray = new TrayIcon(_host.Settings.Hotkey, () => _window.ShowBox(), OpenSettings, OpenLearning, ExitApp);
         if (!_hotkey.Register(_host.Settings.Hotkey))
             _tray.Warn("Kısayol kullanılamadı", $"{_host.Settings.Hotkey} başka bir program tarafından kullanılıyor. Ayarlardan değiştir.");
-        _host.Timers.Elapsed += label => Dispatcher.Invoke(() => _window.Notify($"{label} doldu."));
+
+        // Geliştirici kipleri sessiz ve görünmez çalışır: ses yok, balon ekranın dışında, odak çalınmaz.
+        if (e.Args.Any(a => a is "--say" or "--route" or "--demo-states" or "--demo-anim" or "--bt-list"))
+        {
+            _sounds.Volume = 0;
+            _window.OffScreen = true;
+        }
 
         var demoIndex = Array.IndexOf(e.Args, "--demo-states");
         if (demoIndex >= 0) { await RunDemo(e.Args.ElementAtOrDefault(demoIndex + 1) ?? "docs/ekran"); return; }
@@ -56,6 +62,14 @@ public partial class App : Application
         if (sayIndex >= 0) { await RunSay(e.Args[sayIndex + 1], e.Args.ElementAtOrDefault(sayIndex + 2) ?? "say.png"); return; }
 
         if (_host.Settings.StartWithWindows) Autostart.Apply(true);   // program klasörü değiştiyse başlangıç kaydını güncelle
+        // Hatırlatıcılar yalnızca normal çalışmada (geliştirici kiplerinde çalıp listeden düşmesinler).
+        _host.Reminders.Due += (r, missed) => Dispatcher.Invoke(() =>
+        {
+            var text = missed ? $"Kaçırılan hatırlatma ({r.When:HH:mm}): {r.What}" : $"Hatırlatma: {r.What}";
+            _tray!.Info("S.E.V.I.L", text);   // balon meşgulken de kaybolmasın
+            _window!.Notify(text);
+        });
+        _host.Reminders.Start();
         await _host.InitializeAsync();
         _window.RefreshReady();
         if (_host.StartupError is null) _window.Toast($"S.E.V.I.L hazır. {_host.Settings.Hotkey} ile aç.");
@@ -191,15 +205,35 @@ public partial class App : Application
     {
         var w = _window!;
         w.ShowBox();
+        // "--image <dosya.png>": ekran okuma, ekran yerine bu resme bakar (deneme sırasında ekranda pencere açılmasın)
+        var imageArg = Environment.GetCommandLineArgs().SkipWhile(a => a != "--image").Skip(1).FirstOrDefault();
+        if (imageArg is not null) Sevil.Actions.Os.ScreenExplainAction.TestImage = imageArg;
         var sw = Stopwatch.StartNew();
         await _host!.InitializeAsync();
         var init = sw.Elapsed.TotalSeconds;
         w.AutoDecline = _ => Save(w, Path.ChangeExtension(file, null) + "_soru.png");
+        double? firstText = null;
+        w.PartialShown = n =>
+        {
+            firstText ??= sw.Elapsed.TotalMilliseconds;
+            if (n == 40) Save(w, Path.ChangeExtension(file, null) + "_ara.png");   // cevap yazılırken
+        };
+        // "a || b": konuşma sırayla gönderilir (devam sorularını denemek için); her adımın anlaşılan hali ve cevabı yazılır.
+        var steps = text.Split(" || ");
+        var log = new List<string>();
+        foreach (var step in steps[..^1])
+        {
+            await w.SubmitAsync(step);
+            log.Add($"> {step}  [anlaşılan: {w.LastUnderstood}]{Environment.NewLine}{w.ResponseText}");
+            await Task.Delay(500);
+        }
         sw.Restart();
-        await w.SubmitAsync(text);
+        await w.SubmitAsync(steps[^1]);
+        if (steps.Length > 1) log.Add($"> {steps[^1]}  [anlaşılan: {w.LastUnderstood}]");
         var took = sw.Elapsed.TotalMilliseconds;
-        File.WriteAllText(Path.ChangeExtension(file, ".txt"), $"hazirlik {init:0.0} sn, istek {took:0} ms, dil modeli: {(_host.Llm.OnGpu ? "ekran karti" : "islemci")}{Environment.NewLine}{w.ResponseText}" +
-            (Sevil.Actions.Web.AnswerAction.LastSources is { Length: > 0 } src ? $"{Environment.NewLine}--- kaynaklar ---{Environment.NewLine}{src}" : ""));
+        File.WriteAllText(Path.ChangeExtension(file, ".txt"), $"hazirlik {init:0.0} sn, istek {took:0} ms{(firstText is { } ft ? $", ilk yazi {ft:0} ms" : "")}, dil modeli: {(_host.Llm.OnGpu ? "ekran karti" : "islemci")}{Environment.NewLine}{string.Concat(log.Select(l => l + Environment.NewLine))}{w.ResponseText}" +
+            (Sevil.Actions.Web.AnswerAction.LastSources is { Length: > 0 } src ? $"{Environment.NewLine}--- kaynaklar ---{Environment.NewLine}{src}" : "") +
+            (Sevil.Actions.Os.ScreenExplainAction.LastText is { Length: > 0 } seen ? $"{Environment.NewLine}--- ekranda okunan ---{Environment.NewLine}{seen}" : ""));
         await Task.Delay(300);
         Save(w, file);
         ExitApp();

@@ -41,14 +41,14 @@ public class ActionTests
     public void Catalog_EveryTrainedIntentHasAnAction()
     {
         var intents = Sevil.Core.Intent.IntentData.LoadDirectory(Path.Combine(TestModel.RepoRoot, "data", "intents"));
-        var router = new ActionRouter(ActionCatalog.Create(() => Task.FromResult(new AppCatalog([])), new TimerService(), () => "", new Sevil.Actions.Llm.LocalLlm("yok.gguf")));
+        var router = new ActionRouter(ActionCatalog.Create(() => Task.FromResult(new AppCatalog([])), new Sevil.Actions.Os.ReminderService(Path.Combine(Path.GetTempPath(), $"sevil-test-{Guid.NewGuid():N}.json")), () => "", new Sevil.Actions.Llm.LocalLlm("yok.gguf")));
         foreach (var i in intents.Where(i => i.Id != "none")) Assert.True(router.Knows(i.Id), i.Id);
     }
 
     [Fact]
     public void Catalog_DangerousActionsNeedConfirmation()
     {
-        var router = new ActionRouter(ActionCatalog.Create(() => Task.FromResult(new AppCatalog([])), new TimerService(), () => "", new Sevil.Actions.Llm.LocalLlm("yok.gguf")));
+        var router = new ActionRouter(ActionCatalog.Create(() => Task.FromResult(new AppCatalog([])), new Sevil.Actions.Os.ReminderService(Path.Combine(Path.GetTempPath(), $"sevil-test-{Guid.NewGuid():N}.json")), () => "", new Sevil.Actions.Llm.LocalLlm("yok.gguf")));
         foreach (var id in new[] { "app.uninstall", "power.shutdown", "power.restart", "power.sleep" })
             Assert.True(router.NeedsConfirmation(new ActionRequest("", id, "")), id);
     }

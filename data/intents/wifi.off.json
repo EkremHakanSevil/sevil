@@ -1,0 +1,32 @@
+{
+  "intent": "wifi.off",
+  "keywords": [
+    "wifi",
+    "wi-fi",
+    "kablosuz",
+    "kapat",
+    "kes"
+  ],
+  "examples": [
+    "wifiyi kapat",
+    "wi-fi kapat",
+    "kablosuz interneti kapat",
+    "wifi kapatır mısın",
+    "wifiyi kapatsana",
+    "wifi kapat",
+    "bilgisayarın wifisini kapat",
+    "wi-fi'yi devre dışı bırak",
+    "kablosuz ağı kapat",
+    "wifi'yi kes",
+    "wifi kapalı olsun",
+    "wi fi kapat lütfen",
+    "kablosuzu kapat",
+    "wifi bağlantısını kes",
+    "wlan kapat",
+    "wifiyi kapatabilir misin",
+    "wifi'yi pasif yap",
+    "wifi'ye gerek yok kapat",
+    "wifiyi devreden çıkar",
+    "wifiyi bir kapat"
+  ]
+}

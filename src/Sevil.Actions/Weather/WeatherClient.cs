@@ -20,7 +20,7 @@ public static class WeatherClient
 
     public static async Task<Forecast> ForecastAsync(double lat, double lon, CancellationToken ct)
     {
-        var url = $"https://api.open-meteo.com/v1/forecast?latitude={N(lat)}&longitude={N(lon)}&timezone=auto&forecast_days=2" +
+        var url = $"https://api.open-meteo.com/v1/forecast?latitude={N(lat)}&longitude={N(lon)}&timezone=auto&forecast_days=7" +
                   "&current=temperature_2m,weather_code&hourly=temperature_2m,precipitation_probability,weather_code" +
                   "&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code";
         using var doc = JsonDocument.Parse(await Http.GetStringAsync(url, ct));

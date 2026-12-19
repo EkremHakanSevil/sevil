@@ -11,14 +11,16 @@ public sealed class WeatherAction(LocationService location) : ISevilAction
 
     public async Task<ActionResult> RunAsync(ActionRequest r, CancellationToken ct)
     {
-        var tomorrow = TextNormalizer.Key(r.Text).Split(' ').Any(w => w.StartsWith("yarin"));
+        var offset = WeatherFormatter.DayOffset(r.Text, DateTime.Now);
+        if (offset > 6) return ActionResult.Fail("En fazla 7 gün sonrasının tahminini söyleyebilirim.");
         try
         {
             Place place;
-            if (r.Remainder.Length > 0)
+            var where = WeatherFormatter.StripDayWords(r.Remainder);
+            if (where.Length > 0)
             {
-                var city = await WeatherClient.FindCityAsync(r.Remainder, ct);
-                if (city is null) return ActionResult.Fail($"\"{r.Remainder}\" diye bir yer bulamadım.");
+                var city = await WeatherClient.FindCityAsync(where, ct);
+                if (city is null) return ActionResult.Fail($"\"{where}\" diye bir yer bulamadım.");
                 place = city;
             }
             else
@@ -28,7 +30,7 @@ public sealed class WeatherAction(LocationService location) : ISevilAction
                 place = here.Value.Place;
             }
             var forecast = await WeatherClient.ForecastAsync(place.Lat, place.Lon, ct);
-            return ActionResult.Done(WeatherFormatter.Describe(forecast, place.Label, tomorrow));
+            return ActionResult.Done(WeatherFormatter.Describe(forecast, place.Label, offset));
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
         {

@@ -118,19 +118,9 @@ public static class TimeFormatter
 }
 
 /// <summary>Kurulan zamanlayıcılar. Arayüz <see cref="Elapsed"/> olayını dinler.</summary>
-public sealed class TimerService
+/// <summary>Zamanlayıcı süresi ayrıştırma. Zamanlayıcının kendisi kalıcı hatırlatıcı olarak kurulur (<see cref="ReminderService"/>).</summary>
+public static class TimerService
 {
-    public event Action<string>? Elapsed;
-
-    public void Start(TimeSpan duration, string label)
-    {
-        _ = Task.Run(async () =>
-        {
-            await Task.Delay(duration);
-            Elapsed?.Invoke(label);
-        });
-    }
-
     /// <summary>"10 dakika", "30 saniye", "1 saat", "yarım saat" → süre. Birim yoksa dakika.</summary>
     public static TimeSpan? ParseDuration(string text)
     {
@@ -148,17 +138,23 @@ public sealed class TimerService
         : $"{(int)d.TotalSeconds} saniye";
 }
 
-public sealed class TimerAction(TimerService timers) : ISevilAction
+public sealed class TimerAction(ReminderService reminders) : ISevilAction
 {
     public string Intent => "timer.set";
     public bool NeedsConfirmation => false;
 
     public Task<ActionResult> RunAsync(ActionRequest r, CancellationToken ct)
     {
+        // "10 dakika sonra makarna için uyar": mesajı olan zamanlayıcı hatırlatıcı gibi kurulur, mesajı kaybolmaz.
+        if (Sevil.Core.Reminders.ReminderParser.Parse(r.Text, DateTime.Now) is { What: not "Hatırlatma" } spec)
+        {
+            reminders.Add(spec.When, spec.What);
+            return Task.FromResult(ActionResult.Done($"Tamam, {Sevil.Core.Reminders.ReminderParser.Describe(spec.When, DateTime.Now)} hatırlatacağım: {spec.What}."));
+        }
         var d = TimerService.ParseDuration(r.Text);
         if (d is null) return Task.FromResult(ActionResult.Fail("Ne kadar süre sonra haber vereyim?"));
         var label = TimerService.Describe(d.Value);
-        timers.Start(d.Value, label);
+        reminders.Add(DateTime.Now + d.Value, $"{label} doldu");   // kalıcı: S.E.V.I.L yeniden başlasa da çalar
         return Task.FromResult(ActionResult.Done($"{label} sonra haber vereceğim."));
     }
 }

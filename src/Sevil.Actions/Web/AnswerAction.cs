@@ -44,15 +44,28 @@ public sealed class AnswerAction(LocalLlm llm) : ISevilAction
         var topic = r.Remainder.Trim();
         var question = ContentWords(r.Text);
         // Dil modeli bir konu verdiyse bilgi sorusudur: Vikipedi ve web aynı anda aranır. Sohbette ("nasılsın") konu boş gelir, aranmaz.
-        var wikiTask = topic.Length > 0 || question.Split(' ').Length >= 2 ? FindWikiAsync(topic, question, ct) : Task.FromResult<WikiSummary?>(null);
-        var webTask = topic.Length > 0 ? SearchWebAsync(r.Text, ct) : Task.FromResult(new List<WebResult>());
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        long wikiMs = 0, webMs = 0, pagesMs = 0;
+        if (topic.Length > 0) r.Status?.Report("Araştırıyorum…");
+        var wikiTask = topic.Length > 0 || question.Split(' ').Length >= 2
+            ? FindWikiAsync(topic, question, ct).ContinueWith(t => { wikiMs = clock.ElapsedMilliseconds; return t.Result; }, ct, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default)
+            : Task.FromResult<WikiSummary?>(null);
+        // Web sonuçları gelir gelmez ilk iki sayfa okunmaya başlar; Vikipedi beklenmez.
+        var webTask = topic.Length > 0 ? ResearchWebAsync() : Task.FromResult((new List<WebResult>(), new List<(WebResult First, string Second)>()));
         var wiki = await wikiTask;
-        var web = await webTask;
+        var (web, read) = await webTask;
 
-        // Vikipedi dışındaki ilk iki sonucun sayfası okunur (en ilgili paragraflar); özetler tek başına çoğu zaman yetmez.
-        var toRead = web.Where(w => !w.Site.Contains("wikipedia.org")).Take(2).ToList();
-        var pages = await Task.WhenAll(toRead.Select(w => WebSearch.ReadRelevantAsync(w.Url, r.Text, 900, ct)));
-        var read = toRead.Zip(pages).Where(p => p.Second.Length > 0).ToList();
+        async Task<(List<WebResult>, List<(WebResult First, string Second)>)> ResearchWebAsync()
+        {
+            var found = await SearchWebAsync(r.Text, ct);
+            webMs = clock.ElapsedMilliseconds;
+            // Vikipedi dışındaki ilk iki sonucun sayfası okunur (en ilgili paragraflar); özetler tek başına çoğu zaman yetmez.
+            var toRead = found.Where(w => !w.Site.Contains("wikipedia.org")).Take(2).ToList();
+            if (toRead.Count > 0) r.Status?.Report($"{string.Join(" ve ", toRead.Select(w => w.Site))} okunuyor…");
+            var pages = await Task.WhenAll(toRead.Select(w => WebSearch.ReadRelevantAsync(w.Url, r.Text, 900, ct)));
+            pagesMs = clock.ElapsedMilliseconds;
+            return (found, toRead.Zip(pages).Where(p => p.Second.Length > 0).Select(p => (p.First, p.Second)).ToList());
+        }
 
         if (!llm.IsAvailable)
         {
@@ -62,7 +75,8 @@ public sealed class AnswerAction(LocalLlm llm) : ISevilAction
         }
 
         var sources = Sources(wiki, web, read);
-        LastSources = sources;
+        LastSources = $"[süre] vikipedi {wikiMs} ms, web {webMs} ms, sayfalar {pagesMs} ms\n" + sources;
+        if (sources.Length > 0) r.Status?.Report("Cevabı yazıyorum…");
         var system =
             "Kullanıcının bilgisayarındaki Türkçe konuşan, samimi ve yardımsever bir asistansın (adın S.E.V.I.L). " +
             "Kendini tanıtma; selamlaşmaya kısa ve doğal karşılık ver, soruya doğrudan cevap ver. En fazla 3 kısa cümle, düz metin. " +
@@ -70,7 +84,12 @@ public sealed class AnswerAction(LocalLlm llm) : ISevilAction
                 ? "Emin olmadığın bilgiyi uydurma; bilmiyorsan açıkça söyle."
                 : $"Bugünün tarihi: {DateTime.Now.ToString("d MMMM yyyy", Tr)}. Cevabı aşağıdaki kaynaklardan çıkar ve kaynaklarda olmayan ayrıntı ekleme. Kaynaklar çelişirse daha güncel görüneni " +
                   "(yakın tarihli haber) tercih et. Kaynaklarda cevap yoksa bulamadığını söyle, uydurma. Kaynak adlarını cevapta sayma.\n\n" + sources);
-        var answer = LocalLlm.FirstSentences(await llm.ChatAsync(system, r.Text, maxTokens: 220, temperature: sources.Length == 0 ? 0.5f : 0.2f, ct: ct), sources.Length == 0 ? 3 : 2);   // fazlası çoğu zaman uydurma ayrıntı
+        var genStart = clock.ElapsedMilliseconds;
+        long firstToken = 0;
+        var answer = await llm.ChatAsync(system, r.Text, maxTokens: 220, temperature: sources.Length == 0 ? 0.5f : 0.2f, ct: ct,
+            onText: t => { if (firstToken == 0) firstToken = clock.ElapsedMilliseconds - genStart; r.Progress?.Report(t); }, maxSentences: sources.Length == 0 ? 3 : 2);
+        LastSources = $"[model] ilk kelime {firstToken} ms, toplam {clock.ElapsedMilliseconds - genStart} ms, kaynak {sources.Length} harf\n" + LastSources;   // fazlası çoğu zaman uydurma ayrıntı
+        answer = DropSourceTalk(answer);
         if (answer.Length == 0) return ActionResult.Fail("Buna bir cevap bulamadım.");
         if (sources.Length == 0) return ActionResult.Done(answer);
 
@@ -78,6 +97,14 @@ public sealed class AnswerAction(LocalLlm llm) : ISevilAction
         if (names.Count == 0) names = web.Take(2).Select(w => w.Site).ToList();
         var link = read.Count > 0 || wiki is null ? WebSearch.PageUrl(r.Text) : wiki.Url;   // web kullanıldıysa tıklayınca arama sonuçları açılır
         return ActionResult.Done($"{answer}\nKaynak: {string.Join(", ", names)} · tıkla, aç", link);
+    }
+
+    /// <summary>"Bu bilgi çeşitli kaynaklarda doğrulanmıştır" gibi kaynak hakkında konuşan cümleleri atar (kaynaklar zaten altta yazıyor).</summary>
+    public static string DropSourceTalk(string answer)
+    {
+        var sentences = System.Text.RegularExpressions.Regex.Split(answer, @"(?<=[.!?])\s+").Where(s => s.Length > 0).ToList();
+        var kept = sentences.Where(s => !System.Text.RegularExpressions.Regex.IsMatch(TextNormalizer.Key(s), @"\bkaynak|\bvikipedi")).ToList();
+        return kept.Count == 0 ? answer : string.Join(' ', kept);
     }
 
     /// <summary>Dil modeline verilen kaynak metni: Vikipedi özeti, arama özetleri ve okunan sayfalardan ilgili paragraflar.</summary>
